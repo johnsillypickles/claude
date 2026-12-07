@@ -15,6 +15,7 @@ Each agent is a file in `.claude/agents/`. Ask for one by name ("run league-sync
 - `klaviyo-sync`: Klaviyo campaigns into the Email Ops plan, plus today's and overdue sends. DMs John.
 - `tracker-watch`: stale-data check on the Organic Marketing Tracker. Posts in #organic-tracker-alerts only when stale.
 - `stop-rule-watch`: daily Meta stop-rule flags (Phase 1 ad sets over $1,500 lifetime under 1.00x ROAS). Posts in #meta-ops (Kameron and John) every day until someone acts or says stop.
+- `kam-tracker-refresh`: refreshes the Kam Ad Tracker (Omni + monday) sheet from Omni (spend, signups, revenue) and the monday.com Leagues board (league details, costs). Writes only to that sheet. Script: `kam-tracker/build_refresh.py`.
 
 ## House rules
 
