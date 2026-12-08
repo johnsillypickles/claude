@@ -245,6 +245,10 @@ def build(a):
         meta, goog, tt = (num(r[f'{k} spend to date (per league)']) for k in ('Meta', 'Google', 'TikTok'))
         meta_p1 = min(named[p]['Meta'], meta)
         tt_p1 = min(named[p]['TikTok'], tt)
+        # Unattributed $ = Phase 0: spend from ads that name no league, which Omni spreads across leagues
+        # (all platforms). Total Ad Spend = Unattributed $ + the spend from ads naming this league.
+        total_spend = num(r['Total paid ad spend to date (per league)'])
+        unattributed = max(round(total_spend - meta_p1 - tt_p1 - min(named[p]['Google'], goog), 2), 0)
         live = pdate(r['Registration live'])
         n = newrep[p]
         ws.append([p, r['League'], r['Metro area'] or r['City and state'], season, season, r['start'],
@@ -253,11 +257,13 @@ def build(a):
                    meta, round(meta - meta_p1, 2), round(meta_p1, 2), goog,
                    bysrc[p]['Meta'], bysrc[p]['Google'], people(it, 'multiple_person_mm9279j8'),
                    r['Organic lead'] or people(it, 'multiple_person_mm92n78w'),
-                   bysrc[p]['Facility marketing'], bysrc[p]['Organic marketing'], None,
+                   bysrc[p]['Facility marketing'], bysrc[p]['Organic marketing'], unattributed,
                    n[0], round(n[1], 2), n[2], round(n[3], 2), round(tt - tt_p1, 2), round(tt_p1, 2), tt])
         tot['signups'] += signups
         tot['net_revenue'] += num(r['Net revenue to date (per league)'])
         tot['ad_spend'] += num(r['Total paid ad spend to date (per league)'])
+        tot['unattributed'] += unattributed
+        tot['omni_allocated'] += num(r.get('Allocated spend to date (per league)'))
     header(ws, 1, len(LIVE_HDR))
     for row in range(2, len(leagues) + 2):
         ws.cell(row=row, column=1).number_format = '0'
@@ -434,6 +440,8 @@ def build(a):
             'leagues': len(leagues), 'monday_items_with_product_id': len(mon),
             'live_total_signups': tot['signups'], 'live_total_net_revenue': round(tot['net_revenue'], 2),
             'live_total_ad_spend': round(tot['ad_spend'], 2),
+            'live_total_unattributed': round(tot['unattributed'], 2),
+            'omni_allocated_spend': round(tot['omni_allocated'], 2),
             'daily_days': daily_rows - 1, 'daily_signups': dtot['signups'],
             'daily_net_revenue': round(dtot['net_revenue'], 2), 'daily_meta_spend': round(dtot['meta_spend'], 2),
             'daily_google_spend': round(dtot['google_spend'], 2), 'daily_tiktok_spend': round(dtot['tiktok_spend'], 2),

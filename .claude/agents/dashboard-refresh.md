@@ -46,6 +46,7 @@ A few lines: data through date, leagues in DATA_Live, new leagues appended to DA
 
 - DATA_Daily ends at the last full day (yesterday PT, or the last day Omni has spend for, whichever is earlier). Omni rebuilds each morning; a run before Omni finishes shows a day less and Control > Data window says so.
 - Phase 1 = Omni named spend (ads that name the league). Phase 0 = allocated plus unallocated spend. Daily purchases and revenue are Omni last-click orders by order date, not platform-reported. Meta purchases by phase are an estimate (each league's Meta-credited orders split by its Phase 1 share of Meta spend).
+- DATA_Live `Unattributed $` = that league's Phase 0 spend on all platforms (Meta, TikTok, Google): Total Ad Spend minus the spend from ads that name the league (John, 2026-12-07). Display only; no dashboard formula reads it.
 - Per-league spend, signups and net revenue are all time, from Omni's league-season "now" table. Shopify template, test and sub products are dropped (`NON_LEAGUE` in the script).
 - LEAGUE_Details takes price, signups and dates from Omni (Shopify) and costs, courts, payment schedule and renewal/new from monday.com. DATA_Static cost columns are formulas that read it and fall back to the value that was typed there before.
 - If Control > REFRESH CHECKS shows MISMATCH between runs, something other than this refresh wrote to a machine-owned tab (for example the retired `refresh_dashboard.py` flow). The next refresh puts the Omni data back, but the other writer has to be switched off by whoever runs it.
