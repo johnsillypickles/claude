@@ -1,0 +1,193 @@
+{
+ "_note": "Exact Omni runQuery `query` objects and the monday.com call for the dashboard refresh. Keys match build_dashboard.py build flags. Do not change field lists: the script checks the columns it needs.",
+ "omni": {
+  "now": {
+   "modelId": "33b720f9-6427-4642-b0bb-ef96ce90f230",
+   "table": "fct_league_season_current",
+   "join_paths_from_topic_name": "league_seasons_now",
+   "fields": [
+    "dim_league_season.product_id",
+    "dim_league_season.league_name",
+    "dim_league_season.season",
+    "dim_league_season.start_date",
+    "dim_league_season.end_date",
+    "dim_league_season.registration_live_date",
+    "dim_league_season.registration_closes_date",
+    "dim_league_season.price_amount",
+    "dim_league_season.sport",
+    "dim_league_season.league_day_of_week",
+    "dim_league_season.play_time",
+    "dim_league_season.skipped_weeks_count",
+    "dim_league_season.league_duration_weeks",
+    "dim_league_season.organic_lead_name",
+    "dim_league_season.max_players",
+    "dim_league_season.planned_spots",
+    "dim_league_season.status",
+    "dim_league_season.is_on_board",
+    "dim_league_season.city_state",
+    "dim_market.metro_area",
+    "dim_facility.facility_address",
+    "dim_facility.facility_name",
+    "fct_league_season_current.seats_sold",
+    "fct_league_season_current.spots_left",
+    "fct_league_season_current.capacity_committed",
+    "fct_league_season_current.net_amount_cum",
+    "fct_league_season_current.paid_spend_to_date_amount",
+    "fct_league_season_current.paid_spend_meta_amount",
+    "fct_league_season_current.paid_spend_google_amount",
+    "fct_league_season_current.paid_spend_tiktok_amount",
+    "fct_league_season_current.paid_spend_named_amount",
+    "fct_league_season_current.paid_spend_allocated_amount",
+    "fct_league_season_current.waitlist_still_waiting",
+    "fct_league_season_current.waitlist_people",
+    "fct_league_season_current.waitlist_people_ever",
+    "fct_league_season_current.waitlist_requests",
+    "fct_league_season_current.as_of_date"
+   ],
+   "limit": 10000
+  },
+  "newrepeat": {
+   "modelId": "33b720f9-6427-4642-b0bb-ef96ce90f230",
+   "table": "fct_registrations",
+   "join_paths_from_topic_name": "registrations_and_revenue",
+   "fields": [
+    "dim_league_season.product_id",
+    "fct_registrations.is_new_purchaser",
+    "fct_registrations.seats_total",
+    "fct_registrations.net_revenue_total"
+   ],
+   "limit": 10000
+  },
+  "source": {
+   "modelId": "33b720f9-6427-4642-b0bb-ef96ce90f230",
+   "table": "fct_registrations",
+   "join_paths_from_topic_name": "registrations_and_revenue",
+   "fields": [
+    "dim_league_season.product_id",
+    "fct_registrations.purchaser_source_row",
+    "fct_registrations.seats_total",
+    "fct_registrations.net_revenue_total"
+   ],
+   "limit": 10000
+  },
+  "spend-league": {
+   "modelId": "33b720f9-6427-4642-b0bb-ef96ce90f230",
+   "table": "fct_ad_spend",
+   "join_paths_from_topic_name": "paid_ad_spend",
+   "fields": [
+    "dim_league_season.product_id",
+    "fct_ad_spend.platform",
+    "fct_ad_spend.spend_total",
+    "fct_ad_spend.named_total",
+    "fct_ad_spend.allocated_total",
+    "fct_ad_spend.unallocated_total"
+   ],
+   "limit": 10000
+  },
+  "spend-daily": {
+   "modelId": "33b720f9-6427-4642-b0bb-ef96ce90f230",
+   "table": "fct_ad_spend",
+   "join_paths_from_topic_name": "paid_ad_spend",
+   "fields": [
+    "fct_ad_spend.report_date[date]",
+    "fct_ad_spend.platform",
+    "fct_ad_spend.spend_total",
+    "fct_ad_spend.named_total",
+    "fct_ad_spend.allocated_total",
+    "fct_ad_spend.unallocated_total"
+   ],
+   "filters": {
+    "fct_ad_spend.report_date": {
+     "on_or_after": "2026-03-31"
+    }
+   },
+   "limit": 10000
+  },
+  "regs-daily": {
+   "modelId": "33b720f9-6427-4642-b0bb-ef96ce90f230",
+   "table": "fct_registrations",
+   "join_paths_from_topic_name": "registrations_and_revenue",
+   "fields": [
+    "fct_registrations.ordered_date[date]",
+    "fct_registrations.attributed_source_row",
+    "fct_registrations.count",
+    "fct_registrations.seats_ordered_total",
+    "fct_registrations.net_revenue_total"
+   ],
+   "filters": {
+    "fct_registrations.ordered_date": {
+     "on_or_after": "2026-03-31"
+    }
+   },
+   "limit": 10000
+  },
+  "regs-meta-league-daily": {
+   "modelId": "33b720f9-6427-4642-b0bb-ef96ce90f230",
+   "table": "fct_registrations",
+   "join_paths_from_topic_name": "registrations_and_revenue",
+   "fields": [
+    "fct_registrations.ordered_date[date]",
+    "dim_league_season.product_id",
+    "fct_registrations.attributed_source_row",
+    "fct_registrations.seats_ordered_total",
+    "fct_registrations.net_revenue_total"
+   ],
+   "filters": {
+    "fct_registrations.ordered_date": {
+     "on_or_after": "2026-03-31"
+    },
+    "fct_registrations.attributed_source_row": [
+     "Meta",
+     "TikTok"
+    ]
+   },
+   "limit": 10000
+  }
+ },
+ "monday": {
+  "boardId": 18426886336,
+  "limit": 2000,
+  "includeColumns": true,
+  "columnIds": [
+   "text_mm6rbvex",
+   "color_mm90pqcw",
+   "color_mm6a1v0d",
+   "color_mm8g174",
+   "numeric_mm6jv87e",
+   "link_mm7n424j",
+   "dropdown_mm8gry26",
+   "location_mm95r5jm",
+   "text_mm95dsfe",
+   "dropdown_mm8b1avv",
+   "color_mm6jfhtz",
+   "color_mm91aw2z",
+   "text_mm97335f",
+   "date4",
+   "date_mm6akgra",
+   "text_mm6j8g3p",
+   "color_mm8548hc",
+   "color_mm6rchdz",
+   "text_mm6j4z8x",
+   "numeric_mm6cpqfx",
+   "numeric_mm8579px",
+   "numeric_mm854hyr",
+   "numeric_mm97fyp6",
+   "numeric_mm6crvgr",
+   "formula_mm898vbj",
+   "formula_mm85f5a1",
+   "numeric_mm8rxdr0",
+   "formula_mm6cttpj",
+   "formula_mm6c4sw0",
+   "color_mm8c13hh",
+   "color_mm844z8p",
+   "date_mm92vhy3",
+   "color_mm8g2b7z",
+   "multiple_person_mm9279j8",
+   "multiple_person_mm92n78w",
+   "numeric_mm6jb094",
+   "numeric_mm6jpdeg",
+   "date_mm90axn2",
+   "formula_mm86wjb4"
+  ]
+ }
+}
