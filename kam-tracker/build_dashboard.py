@@ -151,7 +151,8 @@ def build(a):
                'Signed up (per league)', 'Spots left (per league)', 'Capacity (per league)',
                'Net revenue to date (per league)', 'Total paid ad spend to date (per league)',
                'Meta spend to date (per league)', 'Google spend to date (per league)',
-               'TikTok spend to date (per league)', 'Still waiting (per league)',
+               'TikTok spend to date (per league)', 'Allocated spend to date (per league)',
+               'Still waiting (per league)',
                'Waitlist requests (per league)'], 'Omni league seasons')
     nr = load_rows(a.newrepeat)
     NEWCOL = 'New customer (first-ever paid registration in this league)'
@@ -159,9 +160,10 @@ def build(a):
     src = load_rows(a.source)
     need(src, ['Product ID', 'Purchaser source row', 'Seats'], 'Omni purchaser source')
     sl = load_rows(a.spend_league)
-    need(sl, ['Product ID', 'Platform', 'Paid spend', 'Named spend'], 'Omni spend by league')
+    need(sl, ['Product ID', 'Platform', 'Paid spend', 'Named spend', 'Allocated spend'], 'Omni spend by league')
     sd = load_rows(a.spend_daily)
-    need(sd, ['Report date', 'Platform', 'Paid spend', 'Named spend'], 'Omni spend by day')
+    need(sd, ['Report date', 'Platform', 'Paid spend', 'Named spend', 'Allocated spend', 'Unallocated spend'],
+         'Omni spend by day')
     rd = load_rows(a.regs_daily)
     SRC = 'Attributed source row (this order)'
     need(rd, ['Ordered on Date', SRC, 'Order lines', 'Seats ordered', 'Net revenue'], 'Omni registrations by day')
@@ -187,11 +189,15 @@ def build(a):
     run_naive = run_pt.replace(tzinfo=None, microsecond=0)
 
     # ---- per-league lookups
+    # Omni's own split, per league and platform, read as is: Named spend (ads that name the league,
+    # Phase 1) and Allocated spend (the league's share of ads that name no league, Phase 0).
     named = collections.defaultdict(lambda: collections.defaultdict(float))
+    alloc = collections.defaultdict(lambda: collections.defaultdict(float))
     spend = collections.defaultdict(lambda: collections.defaultdict(float))
     for r in sl:
         p = pid_of(r['Product ID'])
         named[p][r['Platform']] += num(r['Named spend'])
+        alloc[p][r['Platform']] += num(r['Allocated spend'])
         spend[p][r['Platform']] += num(r['Paid spend'])
     newrep = collections.defaultdict(lambda: [0, 0.0, 0, 0.0])
     for r in nr:
@@ -243,27 +249,27 @@ def build(a):
         cap = r['Capacity (per league)']
         cap = cap if isinstance(cap, (int, float)) and cap else signups + remaining
         meta, goog, tt = (num(r[f'{k} spend to date (per league)']) for k in ('Meta', 'Google', 'TikTok'))
-        meta_p1 = min(named[p]['Meta'], meta)
-        tt_p1 = min(named[p]['TikTok'], tt)
-        # Unattributed $ = Phase 0: spend from ads that name no league, which Omni spreads across leagues
-        # (all platforms). Total Ad Spend = Unattributed $ + the spend from ads naming this league.
-        total_spend = num(r['Total paid ad spend to date (per league)'])
-        unattributed = max(round(total_spend - meta_p1 - tt_p1 - min(named[p]['Google'], goog), 2), 0)
+        # Phase split and Unattributed $ are Omni's fields, not computed here.
+        meta_p0, meta_p1 = alloc[p]['Meta'], named[p]['Meta']
+        tt_p0, tt_p1 = alloc[p]['TikTok'], named[p]['TikTok']
+        unattributed = num(r['Allocated spend to date (per league)'])   # all platforms
         live = pdate(r['Registration live'])
         n = newrep[p]
         ws.append([p, r['League'], r['Metro area'] or r['City and state'], season, season, r['start'],
                    live.strftime('%Y-%m-%dT00:00:00Z') if live else None, signups, remaining, cap,
                    num(r['Net revenue to date (per league)']), num(r['Total paid ad spend to date (per league)']),
-                   meta, round(meta - meta_p1, 2), round(meta_p1, 2), goog,
+                   meta, round(meta_p0, 2), round(meta_p1, 2), goog,
                    bysrc[p]['Meta'], bysrc[p]['Google'], people(it, 'multiple_person_mm9279j8'),
                    r['Organic lead'] or people(it, 'multiple_person_mm92n78w'),
                    bysrc[p]['Facility marketing'], bysrc[p]['Organic marketing'], unattributed,
-                   n[0], round(n[1], 2), n[2], round(n[3], 2), round(tt - tt_p1, 2), round(tt_p1, 2), tt])
+                   n[0], round(n[1], 2), n[2], round(n[3], 2), round(tt_p0, 2), round(tt_p1, 2), tt])
         tot['signups'] += signups
         tot['net_revenue'] += num(r['Net revenue to date (per league)'])
         tot['ad_spend'] += num(r['Total paid ad spend to date (per league)'])
         tot['unattributed'] += unattributed
-        tot['omni_allocated'] += num(r.get('Allocated spend to date (per league)'))
+        tot['meta_p0'] += meta_p0
+        tot['meta_p1'] += meta_p1
+        tot['meta'] += meta
     header(ws, 1, len(LIVE_HDR))
     for row in range(2, len(leagues) + 2):
         ws.cell(row=row, column=1).number_format = '0'
@@ -278,7 +284,7 @@ def build(a):
     for r in sd:
         d, pf = pdate(r['Report date']), r['Platform']
         day[d][pf + '_p1'] += num(r['Named spend'])
-        day[d][pf + '_p0'] += num(r['Paid spend']) - num(r['Named spend'])
+        day[d][pf + '_p0'] += num(r['Allocated spend']) + num(r['Unallocated spend'])
     for r in rd:
         d, s = pdate(r['Ordered on Date']), r[SRC]
         day[d]['seats'] += num(r['Seats ordered'])
@@ -441,7 +447,9 @@ def build(a):
             'live_total_signups': tot['signups'], 'live_total_net_revenue': round(tot['net_revenue'], 2),
             'live_total_ad_spend': round(tot['ad_spend'], 2),
             'live_total_unattributed': round(tot['unattributed'], 2),
-            'omni_allocated_spend': round(tot['omni_allocated'], 2),
+            'live_total_meta_p0': round(tot['meta_p0'], 2),
+            'live_total_meta_p1': round(tot['meta_p1'], 2),
+            'live_meta_spend_minus_p0_p1': round(tot['meta'] - tot['meta_p0'] - tot['meta_p1'], 2),
             'daily_days': daily_rows - 1, 'daily_signups': dtot['signups'],
             'daily_net_revenue': round(dtot['net_revenue'], 2), 'daily_meta_spend': round(dtot['meta_spend'], 2),
             'daily_google_spend': round(dtot['google_spend'], 2), 'daily_tiktok_spend': round(dtot['tiktok_spend'], 2),
