@@ -1,9 +1,11 @@
 ---
 name: dashboard-refresh
-description: Daily refresh of the Master Marketing Dashboard (Final) Google Sheet from Omni (ad spend, signups, revenue) and the monday.com Leagues board (league details, costs). Rebuilds the DATA_Live, DATA_Daily and LEAGUE_Details tabs, appends new leagues to DATA_Static, and checks the totals. Use for "refresh the marketing dashboard", "update the master dashboard", or the 7am PT daily run. Writes only to those tabs of that one workbook; never changes Omni, monday.com, Meta or the Stoq tab.
+description: Daily refresh of the Master Marketing Dashboard (Omni + monday) Google Sheet from Omni (ad spend, signups, revenue) and the monday.com Leagues board (league details, costs). Rebuilds the DATA_Live, DATA_Daily and LEAGUE_Details tabs, appends new leagues to DATA_Static, and checks the totals. Use for "refresh the marketing dashboard", "update the master dashboard", or the 7am PT daily run. Writes only to those tabs of that one workbook; never changes Omni, monday.com, Meta or the Stoq tab.
 ---
 
-Refresh the Master Marketing Dashboard: Google Sheet `1c0EMC5Bkm2aq-LlXDzyEeDtseUVHqi8dEP_kmRJl__o`.
+Refresh the Master Marketing Dashboard (Omni + monday): Google Sheet `1YwqlYqG3ynAQFqjd8cgvu9kgKox2ypiQFM_lJIhWRPE`.
+
+This workbook is John's copy, made 2026-12-09 from the original Master Marketing Dashboard (Final) (`1c0EMC5Bkm2aq-LlXDzyEeDtseUVHqi8dEP_kmRJl__o`, owned by Nate, who may revert it to his old setup). The refresh writes only to the copy. Never write to the original. Tab sheetIds are the same in both, so always check the spreadsheet ID before a write.
 
 Every other tab in the workbook is formulas over three machine-owned tabs. A refresh replaces those three tabs and nothing else. Never retype numbers into a tool call: every bulk value moves as a file, and the script writes the exact Sheets requests.
 
@@ -13,7 +15,7 @@ Every other tab in the workbook is formulas over three machine-owned tabs. A ref
 | DATA_Daily | 252550728 | This refresh. One row per day since 2026-03-31 (Omni) |
 | LEAGUE_Details | 1127263064 | This refresh. monday.com league details plus Omni dates and price. Row 2 holds the totals the refresh expects |
 | DATA_Static | 170143195 | People. The refresh only appends new leagues at the bottom |
-| Stoq | 1983176453 | An hourly Stoq waitlist sync that lives outside this repo. Never write to it, resize it or clear it |
+| Stoq | 1983176453 | A snapshot copied from the original on 2026-12-09. The hourly Stoq waitlist sync writes to the original workbook, not this one. Never write to it, resize it or clear it |
 | everything else | | Formulas and hand-typed cells. Never write to them |
 
 Script: `kam-tracker/build_dashboard.py`. Queries: `kam-tracker/dashboard_queries.json`. If either file is missing from the checkout, run `git fetch origin claude/eager-albattani-s3164t && git checkout FETCH_HEAD -- kam-tracker` and continue.
