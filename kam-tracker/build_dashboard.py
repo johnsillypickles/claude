@@ -472,8 +472,8 @@ def batch(a):
         rows, cols = summary['extents'][tab]
         dst = SHEET_IDS[tab]
         # A filter that hides rows makes a paste skip them and leaves old data behind, so drop it first.
-        # No row-count change: a paste grows the tab when needed, and shrinking a tab shortens every
-        # formula range that points at it.
+        # No row-count change here: a paste that starts at row 1 grows the tab when needed, and
+        # shrinking a tab shortens every formula range that points at it.
         reqs.append({'clearBasicFilter': {'sheetId': dst}})
         reqs.append({'updateCells': {'range': {'sheetId': dst}, 'fields': 'userEnteredValue,note'}})
         rng = {'startRowIndex': 0, 'endRowIndex': rows, 'startColumnIndex': 0, 'endColumnIndex': cols}
@@ -484,6 +484,9 @@ def batch(a):
     ap = summary['static_append']
     if ap['count']:
         dst = SHEET_IDS['DATA_Static']
+        # A paste that starts below the last grid row is rejected (one that starts inside the grid grows
+        # the tab by itself), so add the rows first. Adding rows never shortens a formula range.
+        reqs.append({'appendDimension': {'sheetId': dst, 'dimension': 'ROWS', 'length': ap['count']}})
         rng = {'startRowIndex': ap['first_row'] - 1, 'endRowIndex': ap['first_row'] - 1 + ap['count'],
                'startColumnIndex': 0, 'endColumnIndex': ap['last_col']}
         reqs.append({'copyPaste': {'source': dict(rng, sheetId=copies[APPEND_TAB]),
