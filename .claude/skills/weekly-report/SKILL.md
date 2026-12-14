@@ -8,7 +8,7 @@ description: Build the Silly Pickles Weekly Marketing Update (blended and paid p
 The weekly update has **three deliverables** (the email report was added 11/18/26; see "Email report"), emailed together to the team ("Marketing Update M/D/YY", see John's sent mail):
 
 1. **The weekly update**: the email body / Google Doc described below.
-2. **The creative report**: a standalone HTML file attached to the email, named `fall26_creative_report_MM.DD.html`. See "Creative report (HTML attachment)" at the end. Never substitute a Google Doc or Sheets-style table for it.
+2. **The creative report**: a standalone HTML file attached to the email, named `creative_report_week of M.D.html`, where M.D is the Monday the report week starts (e.g. `creative_report_week of 12.7.html` for 12/7 to 12/13; John, 12/14/26). See "Creative report (HTML attachment)" at the end. Never substitute a Google Doc or Sheets-style table for it.
 
 The report is a Google Doc named `Weekly Update M.D.YY` (the date is the Sunday the week ends), saved in the Drive folder `1-oSBwoY2493HW7I4aGaXFyucyyR1iOrm`. Start from the previous week's doc in that folder: copy its structure and narrative, then swap in new numbers. Reference build: `Weekly Update 9.27.26` (`1YX3NuI0ifKvZaPledHIYkEoMSDRhfxCUHdFwEPwWRSo`).
 
