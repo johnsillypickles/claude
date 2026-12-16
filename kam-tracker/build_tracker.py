@@ -71,7 +71,7 @@ SNAP_MONEY = {2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29, 30,
 SNAP_ROAS = {6, 11, 16, 21, 26, 31, 37}
 SNAP_CAC = {5, 10, 15, 20, 25, 30, 36}
 
-BYL_HDR = ['Status', 'Product ID', 'League Name', 'Metro', 'Season', 'Days to Start', 'Start Date', 'Signups',
+BYL_HDR = ['Status', 'Product ID', 'League Name', 'Metro', 'League Address', 'Season', 'Days to Start', 'Start Date', 'Signups',
            'Remaining', 'Capacity', 'Fill %', 'Net Revenue', 'Total Ad Spend', 'Blended CAC', 'Blended ROAS',
            'Meta Spend', 'Meta Phase 0', 'Meta Phase 1', 'Google Spend', 'TikTok Spend', 'TikTok Phase 0',
            'TikTok Phase 1', 'Target CAC', 'CAC vs Target', 'Recommendation', 'Live Date', 'Meta Signups',
@@ -520,44 +520,57 @@ def build(a):
         ws.cell(row=2, column=c, value=h)
     head(ws, 2, len(BYL_HDR))
     S = f"'{T_SET}'" if ' ' in T_SET else T_SET
+    L = {h: col_letter(i + 1) for i, h in enumerate(BYL_HDR)}     # formulas find columns by header name
+    ST, DAYS, START_, SU, REM, FILL, CAC, TGT, LIVE = (L[h] for h in (
+        'Status', 'Days to Start', 'Start Date', 'Signups', 'Remaining', 'Fill %', 'Blended CAC', 'Target CAC',
+        'Live Date'))
     for i, d in enumerate(byl):
         r = i + 3
         sp, su = d['Total Ad Spend'], d['Signups']
-        vals = [
-            f'=IF(G{r}="","NO START DATE",IF(AND(I{r}<=0,H{r}>0),"SOLD OUT",IF(AND(I{r}<=0,H{r}<=0),"CHECK INV",'
-            f'IF(F{r}<=0,"STARTED",IF(F{r}<={S}!$B$19,"CLOSING SOON",IF(AND(Z{r}<>"",TODAY()-Z{r}<={S}!$B$18),'
-            f'"JUST LIVE","LIVE"))))))',
-            d['Product ID'], d['League Name'], d['Metro'], d['Season'], f'=IF(G{r}="","",G{r}-TODAY())',
-            d['Start Date'], su, d['Remaining'], d['Capacity'], d['Fill %'], d['Net Revenue'], sp,
-            div(sp, su) if sp is not None and su else None, div(d['Net Revenue'], sp) if sp else None,
-            d['Meta Spend'], d['Meta Phase 0'], d['Meta Phase 1'], d['Google Spend'], d['TikTok Spend'],
-            d['TikTok Phase 0'], d['TikTok Phase 1'], f'={S}!$B$17', f'=IF(ISNUMBER(N{r}),N{r}-W{r},"")',
-            f'=IF(A{r}="NO START DATE","Fix start date first",IF(OR(A{r}="SOLD OUT",A{r}="STARTED",K{r}>=1),'
-            f'"Pause spend",IF(AND(F{r}>{S}!$B$15,K{r}>={S}!$B$14),"Increase capacity",IF(AND(F{r}<={S}!$B$15,'
-            f'K{r}<0.6),"Investigate - underfilling",IF(AND(H{r}>=10,F{r}<=21,ISNUMBER(N{r}),N{r}>W{r}*{S}!$B$16),'
-            f'"Investigate - high CAC","Keep live")))))',
-            d['Live Date'], d['Meta Signups'], d['Google Signups'], d['TikTok Signups'],
-            d['Payment Schedule (monday)'], d['Shopify Status'], d['Product URL']]
-        for c, v in enumerate(vals, start=1):
-            ws.cell(row=r, column=c, value=v)
+        row = {h: d.get(h) for h in BYL_HDR}
+        row.update({
+            'League Address': d['League Address'],
+            'Status': f'=IF({START_}{r}="","NO START DATE",IF(AND({REM}{r}<=0,{SU}{r}>0),"SOLD OUT",'
+                      f'IF(AND({REM}{r}<=0,{SU}{r}<=0),"CHECK INV",IF({DAYS}{r}<=0,"STARTED",'
+                      f'IF({DAYS}{r}<={S}!$B$19,"CLOSING SOON",IF(AND({LIVE}{r}<>"",TODAY()-{LIVE}{r}<={S}!$B$18),'
+                      f'"JUST LIVE","LIVE"))))))',
+            'Days to Start': f'=IF({START_}{r}="","",{START_}{r}-TODAY())',
+            'Blended CAC': div(sp, su) if sp is not None and su else None,
+            'Blended ROAS': div(d['Net Revenue'], sp) if sp else None,
+            'Target CAC': f'={S}!$B$17',
+            'CAC vs Target': f'=IF(ISNUMBER({CAC}{r}),{CAC}{r}-{TGT}{r},"")',
+            'Recommendation': f'=IF({ST}{r}="NO START DATE","Fix start date first",IF(OR({ST}{r}="SOLD OUT",'
+                              f'{ST}{r}="STARTED",{FILL}{r}>=1),"Pause spend",IF(AND({DAYS}{r}>{S}!$B$15,'
+                              f'{FILL}{r}>={S}!$B$14),"Increase capacity",IF(AND({DAYS}{r}<={S}!$B$15,'
+                              f'{FILL}{r}<0.6),"Investigate - underfilling",IF(AND({SU}{r}>=10,{DAYS}{r}<=21,'
+                              f'ISNUMBER({CAC}{r}),{CAC}{r}>{TGT}{r}*{S}!$B$16),"Investigate - high CAC",'
+                              f'"Keep live")))))',
+        })
+        for c, h in enumerate(BYL_HDR, start=1):
+            ws.cell(row=r, column=c, value=row[h])
     byl_last = len(byl) + 2
-    BYL_FMT = {2: '0', 6: '0', 7: 'm/d/yyyy', 11: '0.0%', 12: '$#,##0', 13: '$#,##0', 14: '$#,##0.00',
-               15: '0.00"x"', 16: '$#,##0', 17: '$#,##0', 18: '$#,##0', 19: '$#,##0', 20: '$#,##0', 21: '$#,##0',
-               22: '$#,##0', 23: '$#,##0', 24: '$#,##0.00', 26: 'm/d/yyyy'}
+    USD0 = '$#,##0'
+    BYL_FMT = {'Product ID': '0', 'Days to Start': '0', 'Start Date': 'm/d/yyyy', 'Fill %': '0.0%',
+               'Net Revenue': USD0, 'Total Ad Spend': USD0, 'Blended CAC': '$#,##0.00', 'Blended ROAS': '0.00"x"',
+               'Meta Spend': USD0, 'Meta Phase 0': USD0, 'Meta Phase 1': USD0, 'Google Spend': USD0,
+               'TikTok Spend': USD0, 'TikTok Phase 0': USD0, 'TikTok Phase 1': USD0, 'Target CAC': USD0,
+               'CAC vs Target': '$#,##0.00', 'Live Date': 'm/d/yyyy'}
     for row in range(3, max(byl_last, PAD.get(T_BYL, 0)) + 1):
-        for c, f in BYL_FMT.items():
-            ws.cell(row=row, column=c).number_format = f
+        for h, f in BYL_FMT.items():
+            ws.cell(row=row, column=BYL_HDR.index(h) + 1).number_format = f
     ws.freeze_panes = 'D3'
     ws.auto_filter.ref = f'A2:{col_letter(len(BYL_HDR))}{max(byl_last, 3)}'
-    widths(ws, [105, 115, 420, 150, 125, 70, 85, 70, 80, 75, 60, 95, 95, 85, 85, 90, 90, 90, 90, 90, 90, 90, 80,
-                85, 190, 85, 75, 75, 75, 190, 100, 300])
+    BYL_W = {'Status': 105, 'Product ID': 115, 'League Name': 420, 'Metro': 150, 'League Address': 300,
+             'Season': 125, 'Recommendation': 190, 'Payment Schedule (monday)': 190, 'Shopify Status': 100,
+             'Product URL': 300}
+    widths(ws, [BYL_W.get(h, 88) for h in BYL_HDR])
     ws.row_dimensions[2].height = 30
     if template:
         rng = 'A3:A2000'
         for text, color in (('SOLD OUT', 'C6EFCE'), ('CHECK INV', 'FFC7CE'), ('CLOSING SOON', 'FFEB9C'),
                             ('JUST LIVE', 'BDD7EE'), ('STARTED', 'D9D9D9'), ('NO START DATE', 'FFC7CE')):
             ws.conditional_formatting.add(rng, FormulaRule(formula=[f'$A3="{text}"'], fill=fill(color)))
-        ws.conditional_formatting.add('K3:K2000', ColorScaleRule(
+        ws.conditional_formatting.add(f'{FILL}3:{FILL}2000', ColorScaleRule(
             start_type='num', start_value=0, start_color='F8696B', mid_type='num', mid_value=0.5,
             mid_color='FFEB84', end_type='num', end_value=1, end_color='63BE7B'))
 
