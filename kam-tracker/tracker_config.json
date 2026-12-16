@@ -1,0 +1,20 @@
+{
+ "_note": "Marketing Tracker (Omni + Shopify + monday): the workbook the daily refresh feeds. Sheet ids never change, even if a tab is renamed. Omni queries and the monday.com call are in dashboard_queries.json.",
+ "spreadsheet_id": "1Dx4hcSXaUwVvbkpNmwd3cNL1xrszc6XcoGUI6nIXukQ",
+ "sheet_ids": {
+  "Weekly Performance Report": 2047621244,
+  "Daily Snapshot": 1930245877,
+  "Weekly Snapshot": 1740344577,
+  "By League": 2045477529,
+  "Kam Static Ad Tracker": 2115063244,
+  "Settings": 225999217,
+  "DATA_Leagues": 291809713
+ },
+ "kam_read_range": "Kam Static Ad Tracker!A1:AB",
+ "checks_range": "Settings!A3:D34",
+ "shopify": {
+  "pages": 3,
+  "first": 100,
+  "query": "query($first:Int!,$after:String){ products(first:$first, after:$after, sortKey:CREATED_AT, reverse:true){ pageInfo{hasNextPage endCursor} nodes{ id: legacyResourceId title handle status createdAt publishedAt onlineStoreUrl totalInventory tracksInventory productType tags price: priceRangeV2{minVariantPrice{amount}} start: metafield(namespace:\"custom\",key:\"start_date\"){value} end: metafield(namespace:\"custom\",key:\"end_date\"){value} address: metafield(namespace:\"custom\",key:\"facility_address\"){value} facility: metafield(namespace:\"custom\",key:\"facility_name\"){value} day: metafield(namespace:\"custom\",key:\"league_day_of_week\"){value} duration: metafield(namespace:\"custom\",key:\"league_duration\"){value} season: metafield(namespace:\"custom\",key:\"season\"){value} seasonNumber: metafield(namespace:\"custom\",key:\"season_number\"){value} timing: metafield(namespace:\"custom\",key:\"timing\"){value} sport: metafield(namespace:\"custom\",key:\"sport\"){value} skipped: metafield(namespace:\"custom\",key:\"league_skipped_weeks\"){value} indoor: metafield(namespace:\"custom\",key:\"facility_indoor_outdoor\"){value} } } }"
+ }
+}
