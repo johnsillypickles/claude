@@ -46,7 +46,9 @@ DATA_HDR = ['Product ID', 'League Name', 'Metro', 'Season', 'Season Group', 'Sta
             'Shopify Status', 'Board Status (Omni)', 'Registration Status (monday)', 'New or Renewal',
             'Payment Schedule (monday)', 'Courts per Hour', 'Court Rate ($/hr)', 'Hours of Play', 'Weeks',
             'Total Court Cost', 'Social Budget', 'Host Compensation', 'Sport', 'Facility', 'In Omni', 'On monday',
-            'In Shopify pull']
+            'In Shopify pull',
+            # added 2026-12-16; new columns go at the END so position lookups (Kam tab, WPR) keep working
+            'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer', 'Waitlist Count', 'Usable Courts']
 DC = {h: i + 1 for i, h in enumerate(DATA_HDR)}
 DATA_LAST = col_letter(len(DATA_HDR))
 DATA_DATES = ('Start Date', 'End Date', 'Live Date')
@@ -71,11 +73,13 @@ SNAP_MONEY = {2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29, 30,
 SNAP_ROAS = {6, 11, 16, 21, 26, 31, 37}
 SNAP_CAC = {5, 10, 15, 20, 25, 30, 36}
 
-BYL_HDR = ['Status', 'Product ID', 'League Name', 'Metro', 'League Address', 'Season', 'Days to Start', 'Start Date', 'Signups',
-           'Remaining', 'Capacity', 'Fill %', 'Net Revenue', 'Total Ad Spend', 'Blended CAC', 'Blended ROAS',
-           'Meta Spend', 'Meta Phase 0', 'Meta Phase 1', 'Google Spend', 'TikTok Spend', 'TikTok Phase 0',
-           'TikTok Phase 1', 'Target CAC', 'CAC vs Target', 'Recommendation', 'Live Date', 'Meta Signups',
-           'Google Signups', 'TikTok Signups', 'Payment Schedule (monday)', 'Shopify Status', 'Product URL']
+BYL_HDR = ['Status', 'Product ID', 'League Name', 'Metro', 'Season', 'Day of Week', 'Time', 'Hours per Week',
+           'Days to Start', 'Start Date', 'Signups', 'Remaining', 'Capacity', 'Fill %', 'Net Revenue',
+           'Total Ad Spend', 'Blended CAC', 'Blended ROAS', 'Meta Spend', 'Meta Phase 0', 'Meta Phase 1',
+           'Google Spend', 'TikTok Spend', 'TikTok Phase 0', 'TikTok Phase 1', 'Recommendation', 'Meta Signups',
+           'Google Signups', 'TikTok Signups', 'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer',
+           'League Address', 'Payment Schedule (monday)', 'Shopify Status', 'Product URL', 'Live Date',
+           'Waitlist Count', 'Usable Courts', "Courts We're Using"]
 
 # ---- Kam Static Ad Tracker: same 46 columns, same order as the old tab, plus three at the end.
 KAM_HDR = ['Product ID', 'League Name', 'Meta P0', 'Meta P1', 'Meta P0 - Remarketing',
@@ -294,6 +298,7 @@ def build(a):
         elif s and s['season_number']:
             renewal = 'New' if s['season_number'] == 1 else 'Renewal'
         n = newrep[p]
+        waitlist = r.get('Still waiting (per league)')
         meta, goog, tt = (num(r.get(f'{k} spend to date (per league)')) for k in ('Meta', 'Google', 'TikTok'))
         net = num(r.get('Net revenue to date (per league)'))
         ad = num(r.get('Total paid ad spend to date (per league)'))
@@ -326,6 +331,14 @@ def build(a):
             'Sport': sv('sport') or r.get('Sport') or m('color_mm8g2b7z'),
             'Facility': sv('facility') or r.get('Facility'), 'In Omni': 'Yes' if r else 'No',
             'On monday': 'Yes' if it else 'No', 'In Shopify pull': 'Yes' if s else 'No',
+            # monday: League Operations Manager, Facility Marketing Lead, Organic Marketing Lead
+            'League Ops Lead': m('multiple_person_mm8g76ny'),
+            'Facility Marketing Manager': m('multiple_person_mm9279j8'),
+            'Organic Marketer': r.get('Organic lead') or m('multiple_person_mm92n78w'),
+            # Omni: people still on the waitlist right now
+            'Waitlist Count': waitlist if isinstance(waitlist, (int, float)) else None,
+            # monday: Total Number of Courts at Facility
+            'Usable Courts': mn('numeric_mm985zp6'),
         }
         return {k: (None if v == '' else v) for k, v in d.items()}
 
@@ -515,21 +528,21 @@ def build(a):
     ws = wb.create_sheet(T_BYL)
     ws.cell(row=1, column=1, value='BY LEAGUE').font = BOLD             # columns A:C are frozen: keep A1 short
     ws.cell(row=1, column=4, value='Upcoming leagues, sorted by start date. Signups, revenue and spend: Omni. '
-            'Remaining spots, dates, status: Shopify. Rewritten by the daily refresh: do not edit.')
+            'Remaining spots, dates, times, status: Shopify. People, courts, hours: monday.com. Waitlist: Omni. '
+            'Rewritten by the daily refresh: do not edit.')
     for c, h in enumerate(BYL_HDR, start=1):
         ws.cell(row=2, column=c, value=h)
     head(ws, 2, len(BYL_HDR))
     S = f"'{T_SET}'" if ' ' in T_SET else T_SET
     L = {h: col_letter(i + 1) for i, h in enumerate(BYL_HDR)}     # formulas find columns by header name
-    ST, DAYS, START_, SU, REM, FILL, CAC, TGT, LIVE = (L[h] for h in (
-        'Status', 'Days to Start', 'Start Date', 'Signups', 'Remaining', 'Fill %', 'Blended CAC', 'Target CAC',
-        'Live Date'))
+    ST, DAYS, START_, SU, REM, FILL, CAC, LIVE = (L[h] for h in (
+        'Status', 'Days to Start', 'Start Date', 'Signups', 'Remaining', 'Fill %', 'Blended CAC', 'Live Date'))
     for i, d in enumerate(byl):
         r = i + 3
         sp, su = d['Total Ad Spend'], d['Signups']
         row = {h: d.get(h) for h in BYL_HDR}
         row.update({
-            'League Address': d['League Address'],
+            'Hours per Week': d['Hours of Play'], "Courts We're Using": d['Courts per Hour'],
             'Status': f'=IF({START_}{r}="","NO START DATE",IF(AND({REM}{r}<=0,{SU}{r}>0),"SOLD OUT",'
                       f'IF(AND({REM}{r}<=0,{SU}{r}<=0),"CHECK INV",IF({DAYS}{r}<=0,"STARTED",'
                       f'IF({DAYS}{r}<={S}!$B$19,"CLOSING SOON",IF(AND({LIVE}{r}<>"",TODAY()-{LIVE}{r}<={S}!$B$18),'
@@ -537,13 +550,11 @@ def build(a):
             'Days to Start': f'=IF({START_}{r}="","",{START_}{r}-TODAY())',
             'Blended CAC': div(sp, su) if sp is not None and su else None,
             'Blended ROAS': div(d['Net Revenue'], sp) if sp else None,
-            'Target CAC': f'={S}!$B$17',
-            'CAC vs Target': f'=IF(ISNUMBER({CAC}{r}),{CAC}{r}-{TGT}{r},"")',
             'Recommendation': f'=IF({ST}{r}="NO START DATE","Fix start date first",IF(OR({ST}{r}="SOLD OUT",'
                               f'{ST}{r}="STARTED",{FILL}{r}>=1),"Pause spend",IF(AND({DAYS}{r}>{S}!$B$15,'
                               f'{FILL}{r}>={S}!$B$14),"Increase capacity",IF(AND({DAYS}{r}<={S}!$B$15,'
                               f'{FILL}{r}<0.6),"Investigate - underfilling",IF(AND({SU}{r}>=10,{DAYS}{r}<=21,'
-                              f'ISNUMBER({CAC}{r}),{CAC}{r}>{TGT}{r}*{S}!$B$16),"Investigate - high CAC",'
+                              f'ISNUMBER({CAC}{r}),{CAC}{r}>{S}!$B$17*{S}!$B$16),"Investigate - high CAC",'
                               f'"Keep live")))))',
         })
         for c, h in enumerate(BYL_HDR, start=1):
@@ -553,16 +564,16 @@ def build(a):
     BYL_FMT = {'Product ID': '0', 'Days to Start': '0', 'Start Date': 'm/d/yyyy', 'Fill %': '0.0%',
                'Net Revenue': USD0, 'Total Ad Spend': USD0, 'Blended CAC': '$#,##0.00', 'Blended ROAS': '0.00"x"',
                'Meta Spend': USD0, 'Meta Phase 0': USD0, 'Meta Phase 1': USD0, 'Google Spend': USD0,
-               'TikTok Spend': USD0, 'TikTok Phase 0': USD0, 'TikTok Phase 1': USD0, 'Target CAC': USD0,
-               'CAC vs Target': '$#,##0.00', 'Live Date': 'm/d/yyyy'}
+               'TikTok Spend': USD0, 'TikTok Phase 0': USD0, 'TikTok Phase 1': USD0, 'Live Date': 'm/d/yyyy'}
     for row in range(3, max(byl_last, PAD.get(T_BYL, 0)) + 1):
         for h, f in BYL_FMT.items():
             ws.cell(row=row, column=BYL_HDR.index(h) + 1).number_format = f
     ws.freeze_panes = 'D3'
     ws.auto_filter.ref = f'A2:{col_letter(len(BYL_HDR))}{max(byl_last, 3)}'
     BYL_W = {'Status': 105, 'Product ID': 115, 'League Name': 420, 'Metro': 150, 'League Address': 300,
-             'Season': 125, 'Recommendation': 190, 'Payment Schedule (monday)': 190, 'Shopify Status': 100,
-             'Product URL': 300}
+             'Season': 125, 'Day of Week': 95, 'Time': 130, 'Hours per Week': 75, 'Recommendation': 190,
+             'League Ops Lead': 150, 'Facility Marketing Manager': 150, 'Organic Marketer': 150,
+             'Payment Schedule (monday)': 190, 'Shopify Status': 100, 'Product URL': 300}
     widths(ws, [BYL_W.get(h, 88) for h in BYL_HDR])
     ws.row_dimensions[2].height = 30
     if template:
@@ -615,7 +626,7 @@ def build(a):
         ('Near-full threshold (fill %)', 0.9, 'By League: "Increase capacity" at or above this fill'),
         ('Min days to start for capacity increase', 12, 'By League'),
         ('High-CAC multiple', 1.5, 'By League: "Investigate - high CAC" when CAC is above target x this'),
-        ('Default target CAC (tCPP)', 35, 'By League Target CAC and Kam tab Est. tCPP'),
+        ('Default target CAC (tCPP)', 35, 'By League high-CAC flag and Kam tab Est. tCPP'),
         ('Just-live window (days)', 10, 'By League status JUST LIVE'),
         ('Closing-soon window (days)', 7, 'By League status CLOSING SOON'),
         (None, None, None),
