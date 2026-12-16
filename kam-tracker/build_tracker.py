@@ -34,6 +34,7 @@ T_WPR, T_DAILY, T_WEEKLY, T_BYL, T_KAM, T_SET, T_DATA, T_APPEND = (
     'Weekly Performance Report', 'Daily Snapshot', 'Weekly Snapshot', 'By League', 'Kam Static Ad Tracker',
     'Settings', 'DATA_Leagues', 'Kam_Append')
 FEED_TABS = [T_DAILY, T_WEEKLY, T_BYL, T_DATA]
+LOW_SPEND = 0.4        # warn when the latest day's ad spend is under this share of the prior 7-day average
 MARK = '@@='           # Sheets-only formulas travel as text and are switched on after upload (find "@@=" -> "=")
 
 # ---- DATA_Leagues: header in row 3, data from row 4. Order is fixed: formulas read columns by position.
@@ -51,6 +52,7 @@ DATA_HDR = ['Product ID', 'League Name', 'Metro', 'Season', 'Season Group', 'Sta
             'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer', 'Waitlist Count', 'Usable Courts']
 DC = {h: i + 1 for i, h in enumerate(DATA_HDR)}
 DATA_LAST = col_letter(len(DATA_HDR))
+PREV_CHECKS = 9        # Settings rows 23 to 31: totals compared with the previous refresh
 DATA_DATES = ('Start Date', 'End Date', 'Live Date')
 
 # ---- Daily / Weekly Snapshot: group label (row 2), column label (row 3). Columns A:AM match the old tab.
@@ -428,6 +430,28 @@ def build(a):
         dtot['meta_spend'] += b['Meta_p0'] + b['Meta_p1']
         dtot['google_spend'] += b['Google']
         dtot['tiktok_spend'] += b['TikTok_p0'] + b['TikTok_p1']
+    # ---- Data warnings: things that look wrong in what Omni returned. They show in the status banner.
+    warnings = []
+    md_ = lambda x: f'{x.month}/{x.day}'   # noqa: E731
+    expected = today - datetime.timedelta(days=1)
+    if end < expected:
+        warnings.append(f'Omni spend only runs through {md_(end)}, expected {md_(expected)}')
+    last, prior = base_of(end), [base_of(end - datetime.timedelta(days=i)) for i in range(1, 8)]
+    spend = {'Meta': lambda b: b['Meta_p0'] + b['Meta_p1'], 'Google': lambda b: b['Google'],
+             'TikTok': lambda b: b['TikTok_p0'] + b['TikTok_p1']}
+    zero = [k for k, f in spend.items() if f(last) <= 0 and sum(f(b) for b in prior) / 7 >= 50]
+    for k in zero:
+        warnings.append(f'No {k} spend on {md_(end)} (7-day average ${sum(spend[k](b) for b in prior) / 7:,.0f}): '
+                        'the ad data may have loaded late')
+    tot_last = sum(f(last) for f in spend.values())
+    tot_avg = sum(f(b) for f in spend.values() for b in prior) / 7
+    if not zero and tot_avg >= 100 and tot_last < LOW_SPEND * tot_avg:
+        warnings.append(f'Ad spend on {md_(end)} is ${tot_last:,.0f}, under {LOW_SPEND:.0%} of the 7-day average '
+                        f'${tot_avg:,.0f}: the ad data may have loaded late')
+    if last['seats'] <= 0 and sum(b['seats'] for b in prior) > 0:
+        warnings.append(f'No signups on {md_(end)}')
+    warn_text = '; '.join(warnings) if warnings else 'None'
+
     weeks = collections.OrderedDict()
     for d in days:
         sunday = d + datetime.timedelta(days=6 - d.weekday())
@@ -496,10 +520,15 @@ def build(a):
         wb.remove(wb.active)
 
     # ---- Daily / Weekly Snapshot
+    S = f"'{T_SET}'" if ' ' in T_SET else T_SET
+    STATUS = f'={S}!$B$2'
+    NOTE_COL = 12              # the banner text spills over the empty cells to its right, so the note sits further out
+
     def snapshot(title, first_label, note, rows, pad):
         ws = wb.create_sheet(title)
         ws.cell(row=1, column=1, value=title.upper()).font = BOLD     # column A is frozen: keep A1 short
-        ws.cell(row=1, column=2, value=note)
+        ws.cell(row=1, column=2, value=STATUS).font = BOLD            # tracker status banner (Settings!B2)
+        ws.cell(row=1, column=NOTE_COL, value=note)
         for c, (g, h) in enumerate(SNAP, start=1):
             ws.cell(row=2, column=c, value=g or None)
             ws.cell(row=3, column=c, value=first_label if c == 1 else h)
@@ -527,13 +556,13 @@ def build(a):
     # ---- By League
     ws = wb.create_sheet(T_BYL)
     ws.cell(row=1, column=1, value='BY LEAGUE').font = BOLD             # columns A:C are frozen: keep A1 short
+    ws.cell(row=1, column=3, value=STATUS).font = BOLD                  # tracker status banner (Settings!B2)
     ws.cell(row=1, column=4, value='Upcoming leagues, sorted by start date. Signups, revenue and spend: Omni. '
             'Remaining spots, dates, times, status: Shopify. People, courts, hours: monday.com. Waitlist: Omni. '
             'Rewritten by the daily refresh: do not edit.')
     for c, h in enumerate(BYL_HDR, start=1):
         ws.cell(row=2, column=c, value=h)
     head(ws, 2, len(BYL_HDR))
-    S = f"'{T_SET}'" if ' ' in T_SET else T_SET
     L = {h: col_letter(i + 1) for i, h in enumerate(BYL_HDR)}     # formulas find columns by header name
     ST, DAYS, START_, SU, REM, FILL, CAC, LIVE = (L[h] for h in (
         'Status', 'Days to Start', 'Start Date', 'Signups', 'Remaining', 'Fill %', 'Blended CAC', 'Live Date'))
@@ -608,7 +637,11 @@ def build(a):
     ]
     settings = [
         ('SETTINGS. Yellow cells are yours to edit. Everything else is filled by the daily refresh.', None, None),
-        (None, None, None),
+        ('TRACKER STATUS', '=IF($B$21<>"ALL OK","BROKEN: a refresh check failed. See the checks on the Settings tab.",'
+         'IF($B$36>$B$37,"STALE: last refreshed "&TEXT($B$4,"m/d h:mm AM/PM")&" PT. The daily refresh did not '
+         'finish.",IF(COUNTIF($F$23:$F$34,"DROPPED")>0,"WARNING: a total fell more than 1% since the previous '
+         'refresh. See Settings column F.",IF($B$38<>"None","WARNING: "&$B$38,"OK: refreshed "&'
+         'TEXT($B$4,"m/d h:mm AM/PM")&" PT, data through "&TEXT($B$3,"m/d")))))', None),
         ('Data through', f'={D}!$F$1', 'Last full day of Omni data'),
         ('Last refreshed (PT)', f'={D}!$D$1', None),
         ('Report season', 'Winter 2027', 'Used by the season tables on Weekly Performance Report. Early and Late '
@@ -642,9 +675,22 @@ def build(a):
         ws.cell(row=r, column=3, value=MARK + formula)
         ws.cell(row=r, column=4, value=f'=IF(ROUND(B{r}-C{r},2)=0,"OK","MISMATCH")')
     ws.cell(row=22, column=4, value='Result')
+    ws.cell(row=22, column=5, value='Previous refresh')
+    ws.cell(row=22, column=6, value='vs previous')
+    for r in range(23, 23 + PREV_CHECKS):      # totals that should never fall; the batch fills column E
+        ws.cell(row=r, column=6, value=f'=IF($E{r}="","",IF($C{r}<$E{r}*0.99,"DROPPED","OK"))')
+    for r, (label, v, note) in enumerate((
+            ('Hours since last refresh', '=IF($B$4="","",ROUND((NOW()-$B$4)*24,1))', None),
+            ('Flag as stale after (hours)', 26, 'The daily refresh runs about 7am PT'),
+            ('Data warnings from the last refresh', f'=IF({D}!$J$1="","None",{D}!$J$1)',
+             'Late or missing ad spend, no signups, data not through yesterday')), start=36):
+        for c, x in enumerate((label, v, note), start=1):
+            ws.cell(row=r, column=c, value=x)
+    ws.cell(row=37, column=2).fill = fill(PRIORITY)
+    ws.cell(row=2, column=1).font = ws.cell(row=2, column=2).font = BOLD
     ws.cell(row=1, column=1).font = BOLD
     ws.cell(row=21, column=1).font = BOLD
-    head(ws, 22, 4)
+    head(ws, 22, 6)
     for r in (5, 6, 11, 12, 13, 14, 15, 16, 17, 18, 19):
         ws.cell(row=r, column=2).fill = fill(PRIORITY)
     for r, f in ((3, 'm/d/yyyy'), (4, 'm/d/yyyy h:mm'), (7, 'm/d/yyyy'), (8, 'm/d/yyyy'), (10, '0.0%'),
@@ -659,7 +705,7 @@ def build(a):
     ws = wb.create_sheet(T_DATA)
     ws.append(['Sources: Omni (signups, revenue, spend), Shopify (league details, remaining spots), monday.com '
                '(costs, payment schedule). Rebuilt by the daily refresh. Do not edit.', None, 'Refreshed (PT):',
-               run_naive, 'Data through:', end, 'Leagues:', len(leagues)])
+               run_naive, 'Data through:', end, 'Leagues:', len(leagues), 'Warnings:', warn_text])
     ws.append([None, None, 'Refresh expects:'] + [c[1] for c in checks])
     ws.append(DATA_HDR)
     for d in leagues:
@@ -707,6 +753,7 @@ def build(a):
         'monday_only_leagues': len(mon_only),
         'excluded_non_league_products': excluded,
         'order_sources_folded_into_all_other': sorted(other_sources),
+        'warnings': warnings,
         'sheet_checks': [[c[0], c[1]] for c in checks],
         'checks': {
             'leagues': len(leagues), 'omni_leagues': len(omni), 'shopify_products_read': len(shop),
@@ -727,6 +774,7 @@ def build_kam(ws, kam_rows, kam_new, new_kam_cells, priority, head, fill, widths
               ColorScaleRule, DataValidation, Alignment):
     n = len(KAM_HDR)
     ws.cell(row=1, column=1, value='KAM STATIC AD TRACKER').font = BOLD   # columns A:B are frozen: keep A1 short
+    ws.cell(row=1, column=2, value='=Settings!$B$2').font = BOLD       # tracker status banner
     ws.cell(row=1, column=7, value='Priority leagues').fill = fill(PRIORITY)
     ws.cell(row=1, column=8, value='Yellow headers are your columns: type there freely. Every other column fills '
             'in from the Product ID (Omni, Shopify, monday.com). To add a league, type its Product ID in column A.')
@@ -843,7 +891,7 @@ def build_wpr(ws, head, fill, BOLD, WHITE):
         rows.append((vals, kind, fmts or []))
 
     add([f'="WEEKLY PERFORMANCE REPORT: Silly Pickles, data thru "&TEXT({S}!$B$3,"mmmm d, yyyy")'], 'title')
-    add([])
+    add([f'={S}!$B$2'])                     # tracker status banner
     add(['QUARTER-TO-DATE (blended = all orders, all seasons)'], 'section')
     add(['Metric', f'={QL}&"-to-Date (actual)"', f'={QL}&" Target*"', '% to Target', 'Target to Date',
          '% to Target (paced)'], 'head')
@@ -969,6 +1017,15 @@ def batch(a):
     if missing:
         sys.exit(f'--copy is missing the copied tab ids for: {missing}')
     reqs = []
+    # Before anything is overwritten, copy the outgoing refresh's totals (DATA_Leagues row 2) into Settings
+    # column E, so the "vs previous" column can flag a total that fell.
+    n = len(summary['sheet_checks'])
+    reqs.append({'copyPaste': {
+        'source': {'sheetId': ids[T_DATA], 'startRowIndex': 1, 'endRowIndex': 2,
+                   'startColumnIndex': 3, 'endColumnIndex': 3 + n},
+        'destination': {'sheetId': ids[T_SET], 'startRowIndex': 22, 'endRowIndex': 22 + n,
+                        'startColumnIndex': 4, 'endColumnIndex': 5},
+        'pasteType': 'PASTE_VALUES', 'pasteOrientation': 'TRANSPOSE'}})
     for tab in FEED_TABS:
         rows, cols = summary['extents'][tab]
         dst = ids[tab]
