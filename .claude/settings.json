@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Windsor_ai",
+      "mcp__Google_Sheets",
+      "mcp__Google_Drive",
+      "mcp__Google_Docs",
+      "mcp__Shopify__graphql_query",
+      "mcp__Shopify__graphql_schema",
+      "mcp__Shopify__run-analytics-query",
+      "mcp__Shopify__search_products",
+      "mcp__Shopify__get-product",
+      "mcp__Slack__slack_read_channel",
+      "mcp__Slack__slack_read_thread",
+      "mcp__Slack__slack_search_public_and_private",
+      "mcp__Slack__slack_search_channels",
+      "Bash",
+      "Read",
+      "Write",
+      "Edit",
+      "Glob",
+      "Grep",
+      "Agent",
+      "SendMessage",
+      "ToolSearch",
+      "WebFetch"
+    ]
+  }
+}
