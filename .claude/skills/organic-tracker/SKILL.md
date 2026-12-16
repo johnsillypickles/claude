@@ -81,8 +81,8 @@ Added 2026-12-16 at John's request: total paid ad spend, Paid CAC and Blended CA
   ```
   The result is too big to read inline; parse the saved file with python.
 - **Definitions (Omni's):** Paid Spend = paid ad dollars credited to the league (ads naming it in full, shared ads split by paid visits), through Ad spend through (usually yesterday). Buyers = people who bought a seat and still hold one. Paid Buyers = buyers whose first order in the league came through a paid ad. Paid CAC = spend / paid buyers. Blended CAC = spend / all buyers. Blank when the divisor is 0.
-- **Who runs it:** the scheduled task "Daily Paid CAC refresh (Omni to Organic Tracker)" at 6:47 AM CT, in John's session that has the Omni connector. The main daily refresh skips 2b when it has no Omni tools: that is expected, not a failure, so no Slack alert and no mention in the reply.
-- When run and Omni fails, leave the Paid CAC tab as it is, say so in the reply and the Slack alert. Add a Data Sources row (rows written, Ad spend through).
+- **Who runs it:** the main daily refresh (Omni Analytics was added to its connectors on 2026-12-16). Run it after step 2.
+- If Omni fails or its tools are missing, leave the Paid CAC tab as it is, say so in the reply and the Slack alert. Add a Data Sources row (rows written, Ad spend through).
 
 ## 3. Finish
 
