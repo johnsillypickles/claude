@@ -17,7 +17,8 @@ Only data goes in. Every metric on Summary and the marketer tabs is a formula; n
 |---|---|---|
 | Summary | Stale-data banner (A3), team totals (last week, prior week, change, QTD, MTD, downlines), By marketer table (row 19 header, rows 20-29 marketers, 30 NOT ASSIGNED YET, 31 Total: signups and clicks this week / last week / MTD / since Sept 1, total and new downlines, upcoming leagues, avg fill, # Critical/Push), 12-week team trend, monthly signups by marketer | Formulas. B8 = "UpPromote data through", a date-time (set each refresh) |
 | John Summary | Copy of the original Summary layout (affiliates, last week, QTD, MTD by marketer) that the weekly-report skill reads. B8 = Summary!B8. Counts by Activity H / Affiliates L ("John Summary Marketer"), so it also includes Megan's downlines: row 30 "Megan (downlines)", 31 NOT ASSIGNED YET, 32 Total; monthly table rows 51 to 63 (Megan row 62, Total 63). Main Summary does not include Megan's downlines | Formulas. Never write to it |
-| Leagues | One row per league. A (Organic Lead), F, I, J, O are formulas filled to row 600; P (Flag), Q (Need / Day) and R (Global Lead, from Assignments column G) are array formulas in row 1 | Refresh writes B:E, G:H, K:L, N. M = Lead Override (people) |
+| Leagues | One row per league. A (Organic Lead), F, I, J, O are formulas filled to row 600; P (Flag), Q (Need / Day) and R (Global Lead, from Assignments column G) are array formulas in row 1; S:U (Paid Spend (season), Paid CAC, Blended CAC) are array formulas in row 1 reading the Paid CAC tab | Refresh writes B:E, G:H, K:L, N. M = Lead Override (people) |
+| Paid CAC (hidden) | Product ID, Paid Spend, Buyers, Paid Buyers per league season, season to date, from Omni (step 2b) | Refresh replaces rows 2 onward |
 | Assignments | One row per facility: Facility ID (Internal League Tracker ID), facility, city, state, region, sub region, global lead, Organic Lead, previous lead, Status (Confirmed / Suggested), notes | Megan / John. Refresh only appends new facilities as Suggested |
 | Megan | Megan's downlines: affiliates whose UpPromote upline (Affiliates K) is meganadara@gmail.com or megan@sillypickles.com | Formulas |
 | Unassigned | Affiliates with no Marketer, most signups first, with UpPromote upline, so Megan can assign them | Formulas |
@@ -67,6 +68,20 @@ If `UPPROMOTE_MCP_KEY` is not set but the UpPromote connector tools (`list_affil
 6. **New facility:** if the league's facility has no row on Assignments, append one: Facility ID (if it is not on the Internal League Tracker yet, use the next free temporary ID `NEW-001`, `NEW-002`, ... and write the same ID in Leagues column L so the lead shows at once; when the facility later appears on the tracker, replace the temporary ID with the real one in both places), facility, city, state, region and sub region copied from another Assignments row in the same state, Global Lead = the Global Lead the other rows in that sub region use, Organic Lead = the Organic Lead most common among Confirmed rows in that sub region (ties: same state, then same city), Status = Suggested, Notes = "Suggested by refresh <date>: <reason>". The league then shows that lead with Assignment Status = Suggested until Megan confirms.
 7. Write IDs as text (`'9527440441602`). Re-sort Leagues rows 2 onward by Start Date, then Metro, with one `sortRange` request whose range is exactly `{"sheetId": 1, "startRowIndex": 1, "endRowIndex": 600, "startColumnIndex": 0, "endColumnIndex": 15}` and sort specs on dimensionIndex 4 then 1. Never sort any other tab.
 8. Check Slack `#new-league-announcements` since the last refresh. List any announced league that is not live yet in the reply; don't add it.
+
+## 2b. Paid and blended CAC per league (Omni)
+
+Added 2026-12-16 at John's request: total paid ad spend, Paid CAC and Blended CAC for each league, season to date. No weekly or monthly cuts.
+
+- **Leagues S:U** (Paid Spend (season), Paid CAC, Blended CAC) are array formulas in S1:U1 that look up each row's Product ID (K) on the hidden **Paid CAC** tab (sheetId 14). They follow the rows when Leagues is re-sorted. Never write values into S:U.
+- **Paid CAC tab:** A Product ID (text), B Paid Spend (season to date, whole dollars), C Buyers, D Paid Buyers, E2 Ad spend through (YYYY-MM-DD). Refresh clears `'Paid CAC'!A2:D` and rewrites it, one row per league season with spend or buyers above 0.
+- **Source:** Omni model `33b720f9-6427-4642-b0bb-ef96ce90f230` (Silly Pickles BigQuery (MARTS)), `runQuery`:
+  ```json
+  {"modelId":"33b720f9-6427-4642-b0bb-ef96ce90f230","table":"fct_league_season_window","join_paths_from_topic_name":"league_seasons_by_window","fields":["dim_league_season.product_id","fct_league_season_window.paid_spend_total","fct_league_season_window_purchasers.purchasers","fct_league_season_window_purchasers.paid_purchasers","fct_league_season_window.spend_through_date"],"filters":{"fct_league_season_window.date_window":"Season to date","fct_league_season_window.compare_period":"This window","dim_league_season.product_id":{"not":null}},"limit":5000}
+  ```
+  The result is too big to read inline; parse the saved file with python.
+- **Definitions (Omni's):** Paid Spend = paid ad dollars credited to the league (ads naming it in full, shared ads split by paid visits), through Ad spend through (usually yesterday). Buyers = people who bought a seat and still hold one. Paid Buyers = buyers whose first order in the league came through a paid ad. Paid CAC = spend / paid buyers. Blended CAC = spend / all buyers. Blank when the divisor is 0.
+- If Omni fails, leave the Paid CAC tab as it is, say so in the reply and the Slack alert. Add a Data Sources row (rows written, Ad spend through).
 
 ## 3. Finish
 
