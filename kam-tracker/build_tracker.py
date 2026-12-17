@@ -75,13 +75,13 @@ SNAP_MONEY = {2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29, 30,
 SNAP_ROAS = {6, 11, 16, 21, 26, 31, 37}
 SNAP_CAC = {5, 10, 15, 20, 25, 30, 36}
 
-BYL_HDR = ['Status', 'Product ID', 'League Name', 'Metro', 'Season', 'Day of Week', 'Time', 'Hours per Week',
+BYL_HDR = ['Status', 'Product ID', 'League Name', 'Metro', 'Season',
            'Days to Start', 'Start Date', 'Signups', 'Remaining', 'Capacity', 'Fill %', 'Net Revenue',
            'Total Ad Spend', 'Blended CAC', 'Blended ROAS', 'Meta Spend', 'Meta Phase 0', 'Meta Phase 1',
            'Google Spend', 'TikTok Spend', 'TikTok Phase 0', 'TikTok Phase 1', 'Recommendation', 'Meta Signups',
            'Google Signups', 'TikTok Signups', 'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer',
            'League Address', 'Payment Schedule (monday)', 'Shopify Status', 'Product URL', 'Live Date',
-           'Waitlist Count', 'Usable Courts', "Courts We're Using"]
+           'Waitlist Count', 'Usable Courts', "Courts We're Using", 'Day of Week', 'Time', 'Hours per Week']
 
 # ---- Kam Static Ad Tracker: same 46 columns, same order as the old tab, plus three at the end.
 KAM_HDR = ['Product ID', 'League Name', 'Meta P0', 'Meta P1', 'Meta P0 - Remarketing',
@@ -153,6 +153,17 @@ def read_kam(path):
         if p:
             rows.append((i, p, r + [''] * (len(KAM_HDR) - len(r))))
     return rows
+
+
+def kam_columns(path):
+    """(DMA column, Notes column), 1-based, found by header name in row 2 of a saved read of the Kam tab.
+
+    Kameron adds, renames and moves columns on that tab, so the refresh never assumes where these two are.
+    None when a header is not in the read."""
+    v = load_json(path).get('values', [])
+    hdr = [str(h).strip() for h in (v[1] if len(v) > 1 else [])]
+    find = lambda test: next((i + 1 for i, h in enumerate(hdr) if test(h)), None)   # noqa: E731
+    return find(lambda h: h.upper().startswith('DMA')), find(lambda h: h.lower() == 'notes')
 
 
 def read_priority(path):
@@ -475,9 +486,15 @@ def build(a):
                  key=lambda d: (d['Start Date'] or datetime.date(2999, 1, 1), d['League Name'] or ''))
 
     # ---- Kam tab: what is on it, what to add
+    # In a feed run the DMA and Notes columns are found by header on the live tab; the template uses its own layout.
+    KDMA, KNOTES = (KC['DMA \n(for TikTok location targeting)'], KC['Notes']) if a.template else kam_columns(a.kam)
+    for name, col in (('DMA', KDMA), ('Notes', KNOTES)):
+        if not col:
+            warnings.append(f'Kam tab: no {name} column found by its header, so new leagues are added without it')
+    warn_text = '; '.join(warnings) if warnings else 'None'
     metro_dma = collections.defaultdict(collections.Counter)
     for _, p, c in kam_rows:
-        dma = str(c[KC['DMA \n(for TikTok location targeting)'] - 1]).strip()
+        dma = str(c[KDMA - 1]).strip() if KDMA and len(c) >= KDMA else ''
         if dma and p in by_id and by_id[p]['Metro']:
             metro_dma[by_id[p]['Metro']][dma] += 1
     kam_set = set(kam_ids)
@@ -489,8 +506,12 @@ def build(a):
     def new_kam_cells(d):
         """{column: value} for a league the refresh adds to the Kam tab."""
         dma = metro_dma.get(d['Metro'])
-        return {1: d['Product ID'], KC['DMA \n(for TikTok location targeting)']: dma.most_common(1)[0][0] if dma else None,
-                KC['Notes']: f'Added {stamp} by daily refresh. Statuses not set yet.'}
+        cells = {1: d['Product ID']}
+        if KDMA:
+            cells[KDMA] = dma.most_common(1)[0][0] if dma else None
+        if KNOTES:
+            cells[KNOTES] = f'Added {stamp} by daily refresh. Statuses not set yet.'
+        return cells
 
     # ------------------------------------------------------------------------------ workbook
     wb = Workbook()
@@ -724,7 +745,8 @@ def build(a):
 
     # ---- Kam Static Ad Tracker (template) or Kam_Append (feed)
     kam_append = {'first_row': kam_next, 'count': len(kam_new), 'ids': [d['Product ID'] for d in kam_new],
-                  'cols': sorted({1, KC['DMA \n(for TikTok location targeting)'], KC['Notes']})}
+                  'cols': sorted({1} | {c for c in (KDMA, KNOTES) if c}),
+                  'dma_col': KDMA, 'notes_col': KNOTES}
     if template:
         ws = wb.create_sheet(T_KAM, 4)
         build_kam(ws, kam_rows, kam_new, new_kam_cells, read_priority(a.priority) if a.priority else set(),
