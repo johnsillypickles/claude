@@ -1,6 +1,9 @@
 {
   "permissions": {
     "allow": [
+      "mcp__Slack",
+      "mcp__Klaviyo",
+      "mcp__Canva",
       "mcp__Windsor_ai",
       "mcp__Google_Sheets",
       "mcp__Google_Drive",
