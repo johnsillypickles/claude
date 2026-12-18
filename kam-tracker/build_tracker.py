@@ -49,7 +49,9 @@ DATA_HDR = ['Product ID', 'League Name', 'Metro', 'Season', 'Season Group', 'Sta
             'Total Court Cost', 'Social Budget', 'Host Compensation', 'Sport', 'Facility', 'In Omni', 'On monday',
             'In Shopify pull',
             # added 2026-12-16; new columns go at the END so position lookups (Kam tab, WPR) keep working
-            'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer', 'Waitlist Count', 'Usable Courts']
+            'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer', 'Waitlist Count', 'Usable Courts',
+            # added 2026-12-18: Omni's own paid fields (people credited to paid ads, their net revenue)
+            'Paid Purchasers', 'Paid-Attributed Net Revenue', 'Paid CAC', 'Paid ROAS']
 DC = {h: i + 1 for i, h in enumerate(DATA_HDR)}
 DATA_LAST = col_letter(len(DATA_HDR))
 PREV_CHECKS = 9        # Settings rows 23 to 31: totals compared with the previous refresh
@@ -77,8 +79,9 @@ SNAP_CAC = {5, 10, 15, 20, 25, 30, 36}
 
 BYL_HDR = ['Status', 'Product ID', 'League Name', 'Metro', 'Season',
            'Days to Start', 'Start Date', 'Signups', 'Remaining', 'Capacity', 'Fill %', 'Net Revenue',
-           'Total Ad Spend', 'Blended CAC', 'Blended ROAS', 'Meta Spend', 'Meta Phase 0', 'Meta Phase 1',
-           'Google Spend', 'TikTok Spend', 'TikTok Phase 0', 'TikTok Phase 1', 'Recommendation', 'Meta Signups',
+           'Total Ad Spend', 'Blended CAC', 'Blended ROAS', 'Paid CAC', 'Paid ROAS', 'Meta Spend', 'Meta Phase 0',
+           'Meta Phase 1', 'Google Spend', 'TikTok Spend', 'TikTok Phase 0', 'TikTok Phase 1', 'Recommendation',
+           'Meta Signups',
            'Google Signups', 'TikTok Signups', 'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer',
            'League Address', 'Payment Schedule (monday)', 'Shopify Status', 'Product URL', 'Live Date',
            'Waitlist Count', 'Usable Courts', "Courts We're Using", 'Day of Week', 'Time', 'Hours per Week']
@@ -192,7 +195,8 @@ def build(a):
                'Capacity (per league)', 'Net revenue to date (per league)',
                'Total paid ad spend to date (per league)', 'Meta spend to date (per league)',
                'Google spend to date (per league)', 'TikTok spend to date (per league)',
-               'Allocated spend to date (per league)'], 'Omni league seasons')
+               'Allocated spend to date (per league)', 'Paid purchasers (per league)',
+               'Paid-attributed net revenue (per league)', 'Paid CAC (per league)'], 'Omni league seasons')
     nr = load_rows(a.newrepeat)
     NEWCOL = 'New customer (first-ever paid registration in this league)'
     need(nr, ['Product ID', NEWCOL, 'Seats', 'Net revenue'], 'Omni new/repeat')
@@ -315,6 +319,12 @@ def build(a):
         meta, goog, tt = (num(r.get(f'{k} spend to date (per league)')) for k in ('Meta', 'Google', 'TikTok'))
         net = num(r.get('Net revenue to date (per league)'))
         ad = num(r.get('Total paid ad spend to date (per league)'))
+        # Omni's own paid figures, read as is. Paid CAC = spend / people whose first order in the league came
+        # through a paid ad and who still hold a seat. Paid ROAS = Omni's paid-attributed net revenue / spend
+        # (the same division as Omni's Paid ROAS measure).
+        onum = lambda k: r.get(k) if isinstance(r.get(k), (int, float)) else None   # noqa: E731
+        paid_people, paid_rev = onum('Paid purchasers (per league)'), onum('Paid-attributed net revenue (per league)')
+        paid_cac = onum('Paid CAC (per league)')
         d = {
             'Product ID': p, 'League Name': name, 'Metro': metro, 'Season': season or None,
             'Season Group': season_group(season) or None, 'Start Date': start, 'End Date': end,
@@ -352,6 +362,9 @@ def build(a):
             'Waitlist Count': waitlist if isinstance(waitlist, (int, float)) else None,
             # monday: Total Number of Courts at Facility
             'Usable Courts': mn('numeric_mm985zp6'),
+            'Paid Purchasers': paid_people, 'Paid-Attributed Net Revenue': paid_rev,
+            'Paid CAC': round(paid_cac, 2) if paid_cac is not None else None,
+            'Paid ROAS': div(paid_rev, ad) if r and ad and paid_rev is not None else None,
         }
         return {k: (None if v == '' else v) for k, v in d.items()}
 
@@ -580,6 +593,8 @@ def build(a):
     ws.cell(row=1, column=3, value=STATUS).font = BOLD                  # tracker status banner (Settings!B2)
     ws.cell(row=1, column=4, value='Upcoming leagues, sorted by start date. Signups, revenue and spend: Omni. '
             'Remaining spots, dates, times, status: Shopify. People, courts, hours: monday.com. Waitlist: Omni. '
+            'Blended = spend over all signups and all net revenue. Paid = Omni: spend over people whose first '
+            'order in the league came from a paid ad; paid-ad net revenue over spend. '
             'Rewritten by the daily refresh: do not edit.')
     for c, h in enumerate(BYL_HDR, start=1):
         ws.cell(row=2, column=c, value=h)
@@ -613,6 +628,7 @@ def build(a):
     USD0 = '$#,##0'
     BYL_FMT = {'Product ID': '0', 'Days to Start': '0', 'Start Date': 'm/d/yyyy', 'Fill %': '0.0%',
                'Net Revenue': USD0, 'Total Ad Spend': USD0, 'Blended CAC': '$#,##0.00', 'Blended ROAS': '0.00"x"',
+               'Paid CAC': '$#,##0.00', 'Paid ROAS': '0.00"x"',
                'Meta Spend': USD0, 'Meta Phase 0': USD0, 'Meta Phase 1': USD0, 'Google Spend': USD0,
                'TikTok Spend': USD0, 'TikTok Phase 0': USD0, 'TikTok Phase 1': USD0, 'Live Date': 'm/d/yyyy'}
     for row in range(3, max(byl_last, PAD.get(T_BYL, 0)) + 1):
