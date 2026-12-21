@@ -51,7 +51,9 @@ DATA_HDR = ['Product ID', 'League Name', 'Metro', 'Season', 'Season Group', 'Sta
             # added 2026-12-16; new columns go at the END so position lookups (Kam tab, WPR) keep working
             'League Ops Lead', 'Facility Marketing Manager', 'Organic Marketer', 'Waitlist Count', 'Usable Courts',
             # added 2026-12-18: Omni's own paid fields (people credited to paid ads, their net revenue)
-            'Paid Purchasers', 'Paid-Attributed Net Revenue', 'Paid CAC', 'Paid ROAS']
+            'Paid Purchasers', 'Paid-Attributed Net Revenue', 'Paid CAC', 'Paid ROAS',
+            # added 2026-12-21: monday.com League Status (Upcoming, In Season, Completed, League Cancelled ...)
+            'League Status (monday)']
 DC = {h: i + 1 for i, h in enumerate(DATA_HDR)}
 DATA_LAST = col_letter(len(DATA_HDR))
 PREV_CHECKS = 9        # Settings rows 23 to 31: totals compared with the previous refresh
@@ -315,6 +317,9 @@ def build(a):
         elif s and s['season_number']:
             renewal = 'New' if s['season_number'] == 1 else 'Renewal'
         n = newrep[p]
+        # Cancelled (John, 2026-12-21): monday.com says "League Cancelled" in League Status or Registration Status.
+        league_status, reg_status = m('color_mm90pqcw'), m('color_mm6a1v0d')
+        cancelled = any('cancel' in (x or '').lower() for x in (league_status, reg_status))
         waitlist = r.get('Still waiting (per league)')
         meta, goog, tt = (num(r.get(f'{k} spend to date (per league)')) for k in ('Meta', 'Google', 'TikTok'))
         net = num(r.get('Net revenue to date (per league)'))
@@ -347,7 +352,8 @@ def build(a):
             'League Address': sv('address') or m('location_mm95r5jm') or r.get('Facility address'),
             'Product URL': (s['url'] if s else None) or m('link_mm7n424j'),
             'Shopify Status': s['status'] if s else None, 'Board Status (Omni)': r.get('Board status'),
-            'Registration Status (monday)': m('color_mm6a1v0d'), 'New or Renewal': renewal,
+            'Registration Status (monday)': reg_status, 'New or Renewal': renewal,
+            'League Status (monday)': league_status, 'Cancelled': cancelled,
             'Payment Schedule (monday)': m('color_mm8c13hh'), 'Courts per Hour': courts,
             'Court Rate ($/hr)': rate, 'Hours of Play': hours, 'Weeks': weeks, 'Total Court Cost': proj or None,
             'Social Budget': mn('numeric_mm8rxdr0'), 'Host Compensation': mn('formula_mm85f5a1'),
@@ -595,6 +601,7 @@ def build(a):
             'Remaining spots, dates, times, status: Shopify. People, courts, hours: monday.com. Waitlist: Omni. '
             'Blended = spend over all signups and all net revenue. Paid = Omni: spend over people whose first '
             'order in the league came from a paid ad; paid-ad net revenue over spend. '
+            'CANCELLED = monday.com League Status or Registration Status says League Cancelled. '
             'Rewritten by the daily refresh: do not edit.')
     for c, h in enumerate(BYL_HDR, start=1):
         ws.cell(row=2, column=c, value=h)
@@ -622,6 +629,10 @@ def build(a):
                               f'ISNUMBER({CAC}{r}),{CAC}{r}>{S}!$B$17*{S}!$B$16),"Investigate - high CAC",'
                               f'"Keep live")))))',
         })
+        if d['Cancelled']:
+            # monday.com says the league is cancelled: that beats LIVE, SOLD OUT and the rest
+            row['Status'] = 'CANCELLED'
+            row['Recommendation'] = 'Cancelled: pause spend'
         for c, h in enumerate(BYL_HDR, start=1):
             ws.cell(row=r, column=c, value=row[h])
     byl_last = len(byl) + 2
@@ -645,7 +656,8 @@ def build(a):
     if template:
         rng = 'A3:A2000'
         for text, color in (('SOLD OUT', 'C6EFCE'), ('CHECK INV', 'FFC7CE'), ('CLOSING SOON', 'FFEB9C'),
-                            ('JUST LIVE', 'BDD7EE'), ('STARTED', 'D9D9D9'), ('NO START DATE', 'FFC7CE')):
+                            ('JUST LIVE', 'BDD7EE'), ('STARTED', 'D9D9D9'), ('NO START DATE', 'FFC7CE'),
+                            ('CANCELLED', 'F4B183')):
             ws.conditional_formatting.add(rng, FormulaRule(formula=[f'$A3="{text}"'], fill=fill(color)))
         ws.conditional_formatting.add(f'{FILL}3:{FILL}2000', ColorScaleRule(
             start_type='num', start_value=0, start_color='F8696B', mid_type='num', mid_value=0.5,
@@ -789,6 +801,7 @@ def build(a):
         'new_kam_leagues': [f"{d['Product ID']} {d['League Name']}" for d in kam_new],
         'shopify_only_leagues': [f"{p} {shop[p]['title']}" for p in shop_only],
         'monday_only_leagues': len(mon_only),
+        'cancelled_by_league': [f"{d['Product ID']} {d['League Name']}" for d in byl if d['Cancelled']],
         'excluded_non_league_products': excluded,
         'order_sources_folded_into_all_other': sorted(other_sources),
         'warnings': warnings,
