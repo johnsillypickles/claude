@@ -22,7 +22,8 @@ products in the pulled pages. monday.com Leagues board = costs, payment schedule
 Each F is a connector result exactly as the app saved it. `build --template` writes the whole workbook
 (DIR/tracker_template.xlsx) to upload as a new Google Sheet; after the upload, replace "@@=" with "=" on all
 sheets (switches the Sheets-only formulas on) and set the font. Without --template it writes the daily feed
-(DIR/tracker_feed.xlsx) and `batch` prints the one Sheets batch request that swaps it in.
+(DIR/tracker_feed.xlsx) and `batch` prints the Sheets batch request that swaps it in; `batch --part cleanup`
+prints the second request, which deletes the copied tabs.
 """
 import argparse, collections, datetime, hashlib, json, os, re, sys
 
@@ -1101,10 +1102,12 @@ def batch(a):
                    'startColumnIndex': c - 1, 'endColumnIndex': c}
             reqs.append({'copyPaste': {'source': dict(rng, sheetId=copies[T_APPEND]),
                                        'destination': dict(rng, sheetId=dst), 'pasteType': 'PASTE_VALUES'}})
-    for tab in FEED_TABS + [T_APPEND]:
-        reqs.append({'deleteSheet': {'sheetId': copies[tab]}})
+    # The "Copy of" tabs are deleted by a second, separate call (cleanup.json). A call that deletes tabs can be
+    # held for approval; kept apart, a hold there leaves five spare tabs and never delays the data.
+    cleanup = [{'deleteSheet': {'sheetId': copies[tab]}} for tab in FEED_TABS + [T_APPEND]]
     json.dump(reqs, open(os.path.join(a.out, 'batch.json'), 'w'))
-    print(json.dumps(reqs))
+    json.dump(cleanup, open(os.path.join(a.out, 'cleanup.json'), 'w'))
+    print(json.dumps(cleanup if a.part == 'cleanup' else reqs))
 
 
 def cursor(a):
@@ -1133,6 +1136,8 @@ if __name__ == '__main__':
     c.add_argument('--copy', required=True, action='append', metavar='TAB=SHEETID')
     c.add_argument('--config', required=True)
     c.add_argument('--out', required=True)
+    c.add_argument('--part', choices=['swap', 'cleanup'], default='swap',
+                   help='which request list to print: the data swap (default) or the delete of the copied tabs')
     k = sub.add_parser('cursor')
     k.add_argument('file')
     a = ap.parse_args()
