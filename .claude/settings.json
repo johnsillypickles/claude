@@ -3,6 +3,7 @@
     "allow": [
       "mcp__Windsor_ai",
       "mcp__Google_Sheets",
+      "mcp__Google_Sheets__update_spreadsheet",
       "mcp__Google_Drive",
       "mcp__Google_Docs",
       "mcp__Shopify__graphql_query",
