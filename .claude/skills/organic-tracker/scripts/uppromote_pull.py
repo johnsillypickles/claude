@@ -45,7 +45,9 @@ EXCLUDED_PROGRAMS = {"Facility Referral Program (External)", "Facility Referral 
 
 class Client:
     def __init__(self):
+        # UpPromote returns HTTP 403 to the default Python-urllib client name (seen 2026-12-28).
         self.h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                  "User-Agent": "organic-tracker/1",
                   "Authorization": os.environ["UPPROMOTE_MCP_KEY"]}
         self.sid = None
         self.last = 0.0
