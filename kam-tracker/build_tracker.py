@@ -4,7 +4,8 @@ One workbook, seven tabs:
   Weekly Performance Report   formulas over Daily Snapshot / DATA_Leagues / Settings (never rewritten)
   Daily Snapshot              one row per day, newest first            (rewritten every refresh)
   Weekly Snapshot             one row per Mon-Sun week, newest first   (rewritten every refresh)
-  By League                   upcoming leagues, sorted by start date   (rewritten every refresh)
+  By League                   upcoming leagues, sorted by start date   (rewritten every refresh; columns
+                              people add by hand are kept, matched to the league by Product ID)
   Kam Static Ad Tracker       Product ID + Kam's hand-typed columns stay put; every other column is a
                               header-row array formula that looks the league up in DATA_Leagues
   Settings                    targets, thresholds and the refresh checks
@@ -15,7 +16,7 @@ products in the pulled pages. monday.com Leagues board = costs, payment schedule
 
   python3 build_tracker.py build --template --now F --newrepeat F --source F --spend-league F \
       --spend-daily F --regs-daily F --regs-meta-league-daily F --monday F [F ...] --shopify F [F ...] \
-      --kam F [--priority F] --out DIR
+      --kam F [--byl F] [--priority F] --out DIR
   python3 build_tracker.py batch --out DIR --config tracker_config.json --copy TAB=ID [--copy ...]
   python3 build_tracker.py cursor F        (endCursor of a saved Shopify page, for the next page's `after`)
 
@@ -172,6 +173,35 @@ def kam_columns(path):
     return find(lambda h: h.upper().startswith('DMA')), find(lambda h: h.lower() == 'notes')
 
 
+def read_byl_typed(path):
+    """Columns people typed on By League, from a saved read of the whole tab: (headers, {product id: values}).
+
+    A typed column is any column whose header is not one of the refresh's own (BYL_HDR), or that has no
+    header but holds values. The refresh re-sorts the rows, so the cells are matched by Product ID."""
+    v = load_json(path).get('values', [])
+    h = next((i for i, r in enumerate(v[:10]) if 'Product ID' in [str(c).strip() for c in r]), None)
+    if h is None:
+        sys.exit('By League read: no header row with "Product ID" in the first 10 rows; not building, so '
+                 'hand-typed columns on that tab are not lost')
+    hdr = [str(c).strip() for c in v[h]]
+    pid_col = hdr.index('Product ID')
+    width = max(len(r) for r in v[h:])
+    hdr += [''] * (width - len(hdr))
+    body = [r + [''] * (width - len(r)) for r in v[h + 1:]]
+    extra = [i for i in range(width) if hdr[i] not in BYL_HDR and (hdr[i] or any(str(r[i]).strip() for r in body))]
+
+    def val(x):
+        x = str(x).strip()
+        return (float(x) if '.' in x else int(x)) if re.fullmatch(r'-?\d+(\.\d+)?', x) else (x or None)
+    typed = {}
+    for r in body:
+        p = pid_of(str(r[pid_col]).replace(',', '').strip()) if str(r[pid_col]).strip() else None
+        vals = [val(r[i]) for i in extra]
+        if p and any(x is not None for x in vals):
+            typed[p] = vals
+    return [hdr[i] for i in extra], typed
+
+
 def read_priority(path):
     """Product IDs whose row is filled yellow in a saved get_spreadsheet read of the Kam tab A3:D."""
     out = set()
@@ -231,6 +261,10 @@ def build(a):
     shop = load_shopify(a.shopify)
     kam_rows = read_kam(a.kam)
     kam_ids = [p for _, p, _ in kam_rows]
+    if not a.template and not a.byl:
+        sys.exit('--byl is required for the daily feed: a saved read of the whole By League tab, so the '
+                 'columns people typed there are carried over instead of wiped')
+    byl_extra, byl_typed = read_byl_typed(a.byl) if a.byl else ([], {})
 
     run_at = datetime.datetime.now(datetime.timezone.utc)
     if a.run_at:
@@ -636,6 +670,14 @@ def build(a):
             row['Recommendation'] = 'Cancelled: pause spend'
         for c, h in enumerate(BYL_HDR, start=1):
             ws.cell(row=r, column=c, value=row[h])
+        # columns people typed on the live tab ride along on their league's row, to the right of ours
+        for c, x in enumerate(byl_typed.get(pid_of(d['Product ID']), []), start=len(BYL_HDR) + 1):
+            ws.cell(row=r, column=c, value=x)
+    for c, h in enumerate(byl_extra, start=len(BYL_HDR) + 1):
+        ws.cell(row=2, column=c, value=h or None)
+    byl_cols = len(BYL_HDR) + len(byl_extra)
+    byl_on_tab = {pid_of(d['Product ID']) for d in byl}
+    byl_typed_dropped = sorted(str(p) for p in byl_typed if p not in byl_on_tab)
     byl_last = len(byl) + 2
     USD0 = '$#,##0'
     BYL_FMT = {'Product ID': '0', 'Days to Start': '0', 'Start Date': 'm/d/yyyy', 'Fill %': '0.0%',
@@ -647,7 +689,7 @@ def build(a):
         for h, f in BYL_FMT.items():
             ws.cell(row=row, column=BYL_HDR.index(h) + 1).number_format = f
     ws.freeze_panes = 'D3'
-    ws.auto_filter.ref = f'A2:{col_letter(len(BYL_HDR))}{max(byl_last, 3)}'
+    ws.auto_filter.ref = f'A2:{col_letter(byl_cols)}{max(byl_last, 3)}'
     BYL_W = {'Status': 105, 'Product ID': 115, 'League Name': 420, 'Metro': 150, 'League Address': 300,
              'Season': 125, 'Day of Week': 95, 'Time': 130, 'Hours per Week': 75, 'Recommendation': 190,
              'League Ops Lead': 150, 'Facility Marketing Manager': 150, 'Organic Marketer': 150,
@@ -796,7 +838,11 @@ def build(a):
         'xlsx': os.path.abspath(out), 'sha256': hashlib.sha256(open(out, 'rb').read()).hexdigest(),
         'template': bool(template), 'run_at_pt': run_naive.isoformat(sep=' '), 'data_through': end.isoformat(),
         'extents': {T_DAILY: [len(daily_rows) + 3, len(SNAP)], T_WEEKLY: [len(weekly_rows) + 3, len(SNAP)],
-                    T_BYL: [byl_last, len(BYL_HDR)], T_DATA: [data_rows, len(DATA_HDR)]},
+                    T_BYL: [byl_last, byl_cols], T_DATA: [data_rows, len(DATA_HDR)]},
+        # hand-typed By League columns carried over by Product ID; `dropped` = leagues that had typed values
+        # and are no longer on the tab (their values are not written anywhere)
+        'by_league_typed': {'columns': byl_extra, 'leagues_with_values': len(byl_typed) - len(byl_typed_dropped),
+                            'dropped': byl_typed_dropped},
         'kam_append': kam_append,
         'kam_rows_on_tab': len(kam_ids), 'kam_ids_without_league_data': kam_unknown,
         'new_kam_leagues': [f"{d['Product ID']} {d['League Name']}" for d in kam_new],
@@ -1129,6 +1175,8 @@ if __name__ == '__main__':
         b.add_argument('--' + f, required=True)
     b.add_argument('--monday', required=True, nargs='+')
     b.add_argument('--shopify', required=True, nargs='+')
+    b.add_argument('--byl', help='saved get_values read of the whole live By League tab; required without '
+                                 '--template, so hand-typed columns there are carried over')
     b.add_argument('--priority', help='saved get_spreadsheet read of the old Kam tab (row fills); template only')
     b.add_argument('--template', action='store_true', help='write the whole workbook, not the daily feed')
     b.add_argument('--run-at', help='ISO time the data was pulled; default now')

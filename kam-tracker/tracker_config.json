@@ -11,6 +11,7 @@
   "DATA_Leagues": 291809713
  },
  "kam_read_range": "Kam Static Ad Tracker!A1:BZ",
+ "byl_read_range": "By League!A1:BZ",
  "checks_range": "Settings!A2:F38",
  "shopify": {
   "pages": 3,
