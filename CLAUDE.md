@@ -11,7 +11,7 @@ Used by John (marketing lead) and Kameron (paid ads) at Silly Pickles, which run
 
 Each agent is a file in `.claude/agents/`. Ask for one by name ("run league-sync") or @-mention it. The scheduled routines can call them too.
 
-- `league-sync`: Shopify, Slack and sheet reconcile for leagues (Meta map + Email Ops), unlist sweep, Phase 1 $1k flags, email plan check. DMs John.
+- `league-sync`: Shopify, Slack and sheet reconcile for leagues (Meta map + Email Ops), Phase 1 $1k flags, email plan check. DMs John.
 - `klaviyo-sync`: Klaviyo campaigns into the Email Ops plan, plus today's and overdue sends. DMs John.
 - `tracker-watch`: stale-data check on the Organic Marketing Tracker. Posts in #organic-tracker-alerts only when stale.
 - `stop-rule-watch`: daily Meta stop-rule flags (Phase 1 ad sets over $1,500 lifetime under 1.00x ROAS). Posts in #meta-ops (Kameron and John) every day until someone acts or says stop.
@@ -19,6 +19,7 @@ Each agent is a file in `.claude/agents/`. Ask for one by name ("run league-sync
 ## House rules
 
 - Shopify is the source of truth for league details (dates, days, times, addresses) once a product is ACTIVE.
+- No unlisting (John, 2026-12-29): leagues stay listed in Shopify until their next season is live, so Tommy can collect waitlist info. No agent or routine changes a product to UNLISTED.
 - Writing style: direct and concise, no em dashes or en dashes, show the math on numbers, flag guesses as guesses.
 - Meta decision rights (John, 2026-11-10): **Kameron is the primary decision maker for Meta** (creative swaps, pausing ads and ad sets, budgets, cost caps, new P1 ad sets). John keeps full visibility and can also decide; if they disagree, the latest message from John wins. Either one's explicit OK counts as approval for a specific change.
 - Still flag first (to Kameron, with John able to see it): any ad set above $500/day, Phase 0 regional pins, new campaigns, and releasing the December winter reserve.

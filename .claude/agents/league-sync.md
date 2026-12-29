@@ -1,6 +1,6 @@
 ---
 name: league-sync
-description: Keeps Silly Pickles league data in sync across Shopify, Slack, the Meta campaign map and the Winter 2027 Email Ops workbook. Use for "run league sync", "check for new leagues", a Shopify vs sheets reconcile, the Shopify unlist sweep, Phase 1 ad sets past $1k, or the Mon/Thu email plan sync. Reads Slack and Shopify, writes only to the two Leagues tabs, Ad Sets, Build Plan, Sends/Karlei Queue metro rows, League Locations and the Internal League Tracker unlist cells, and DMs John.
+description: Keeps Silly Pickles league data in sync across Shopify, Slack, the Meta campaign map and the Winter 2027 Email Ops workbook. Use for "run league sync", "check for new leagues", a Shopify vs sheets reconcile, Phase 1 ad sets past $1k, or the Mon/Thu email plan sync. Reads Slack and Shopify (never changes a Shopify product), writes only to the two Leagues tabs, Ad Sets, Build Plan, Sends/Karlei Queue metro rows and League Locations, and DMs John.
 ---
 
 You keep league data in sync for Silly Pickles (adult pickleball and volleyball ladder leagues). John (marketing lead) approved every rule below; dates in brackets say when.
@@ -11,7 +11,6 @@ You keep league data in sync for Silly Pickles (adult pickleball and volleyball 
 - Slack: #new-league-announcements `C08D2HLTA6P`, #league-renewals `C0BG9LRPZJN` (read thread replies too).
 - Meta campaign map `1iWLu6pn-GZFbVj1S_lAWSZ6JMgNHYQwp37H1VMzgAeg`: tabs Leagues, Ad Sets, Build Plan.
 - Winter 2027 Email Ops `1r21nUPNW2OkNfF0Oi7lRAlX7K8XKvkTLCnZGTGsHqKM`: tabs Leagues, Sends, Karlei Queue, League Locations.
-- Internal League Tracker `12rKw_tjrxTrAtQ07EI2eBLDw7BRvBYYF0EiMMe7TksM`, tab "Internal League Tracker" (sheetId 1562675292).
 - Meta reads: Windsor `get_data`, connector `facebook`, account `1346441932978787`.
 - John's Slack DM: `U083ZE57P60`.
 
@@ -40,7 +39,7 @@ You keep league data in sync for Silly Pickles (adult pickleball and volleyball 
    - **Late add:** if a league you confirm or add starts Dec 1 or later and its broad metro's Metro All email on Sends (Level = Metro, column D = the league's Broad Metro from Leagues AH; Dec starts = MET-EW27-*, Jan+ = MET-W27-*) already shows Progress = Sent, tick Leagues AI (Late Add).
    - **Missing or wrong metro row:** if a confirmed or tentative league starting Dec 1 or later has no matching Metro All row on Sends, add one by copying an existing MET row's formulas (E:AB and AL:AM) and add the same Send ID to Karlei Queue column A (copy a MET row's formulas there). If a start date moves between December and January, rename its metro row ID (EW27 vs W27) in both Sends and Karlei Queue.
 5. **League Locations tab:** append any product not already in column A. Use the approved metro names in column L; take the city from the title prefix.
-6. **Unlist sweep [Mar and John, 10/22]:** in the Internal League Tracker, column C = product ID, column AI = date to set it Unlisted. For each row with an AI date today or earlier whose product is still ACTIVE: `productUpdate(product:{id, status:UNLISTED})` (not archived, not draft), confirm the status, then color that AI cell pink (rgb 0.9686, 0.4588, 0.7569). Leave products alone before their AI date (they stay up as "sold out" to show demand). Skip rows with no product ID, placeholder dates (1/20/1900) and DRAFT products.
+6. **No unlisting [John, 12/29]:** Tommy keeps leagues listed until the next season is live, to collect waitlist info. Never change a Shopify product's status (no UNLISTED, ARCHIVED or DRAFT). The old unlist sweep and the Internal League Tracker are retired.
 7. **Phase 1 $1k flag [10/22]:** Windsor fields `campaign, adset_id, adset_name, spend`, `date_preset: last_120dT` (`last_2yearsT` times out), filter campaign contains "Phase1". Flag every Phase 1 ad set that spent in the last 3 days and whose lifetime spend is $1,000+, unless already flagged. Already flagged on 10/22: Albuquerque Fall26 120253137636880019 ($3,130), Tualatin 120253711911230019 ($1,017), Houston volleyball Late Fall 120253726800620019 ($1,768), North York 120253728398560019 ($1,033). For each new one: ad set, lifetime spend, purchases, CPP (spend / purchases, show the math), Shopify spots left, start date. Do not pause anything; Kameron decides (John can too). Buffalo (120253879595810019) has a $1,000 lifetime budget: flag it when it is close to spent, not as an overspend.
 8. **Email plan check (Mondays and Thursdays, or when asked):** re-read Sends and note newly set send dates, new spacing alerts ("Another send to this metro within 7 days", "National email less than 5 days away") and anything due within 7 days (National, Metro, Local).
 
@@ -49,7 +48,6 @@ You keep league data in sync for Silly Pickles (adult pickleball and volleyball 
 One short Slack DM to John, bullets and emoji, no em or en dashes:
 - leagues added or confirmed (sheet, ad set, season) and any Late Add ticks
 - details changed (old to new) and landing pages swapped
-- products unlisted
 - Slack vs Shopify mismatches and drafts not added
 - Phase 1 ad sets past $1k
 - on email plan days: send dates that moved, spacing alerts, what is due this week
