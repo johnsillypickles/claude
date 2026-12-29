@@ -57,6 +57,19 @@ Winter 2027 campaigns exist per market (`Winter27_<Market>`, e.g. `Winter27_Caro
 
 ## Ads
 
+### Crop Rule gate (John, 2026-12-09): check before uploading any ad
+
+Before uploading any ad, read its **Crop Rule** on the monday **Ad Assets** board (board `18438645485`, status column `color_mm9w1y7x`; match the item by Meta Ad Name `text_mm8xx3cw` or item name). This rule overrides the size steps below (including "add our own 4:5 and 1:1 crop").
+
+| Crop Rule | What to do |
+|---|---|
+| **9:16 only** | Upload the 9:16 file only, and only into an ad set whose placements are limited to Stories and Reels. Never add it to an ad set with feed placements. If no such ad set exists, skip the ad and report it. |
+| **9:16 + 4:5 only** | Upload the 9:16 (stories/reels) and use the 4:5 crop for feeds. No 1:1 crop and no 1:1 placements: in the PLACEMENT recipe the default rule (r4) serves the 4:5, never a 1:1. |
+| **All crops OK** | No restriction; follow the size steps below. |
+| **Blank** | Treat as **9:16 only** and report it so the Crop Rule gets filled in. |
+
+Check the ad set's placements (`targeting.publisher_platforms`, `facebook_positions`, `instagram_positions`, `messenger_positions`, `audience_network_positions`) before uploading a 9:16-only ad. Automatic placements (no positions set) include feeds, so they do not qualify. List skipped and blank-rule ads in the report to John.
+
 ### Naming
 
 - The ad name is the Drive file name (without extension), exactly the same in every ad set. The creative report matches on it. Don't add a season prefix yourself, but keep one that is already in the file name: season-specific creatives (for example `W27_ALL_Moodyboy-TradingCards_Static_v1`) keep their `W27_` so John can tell which season they belong to.
