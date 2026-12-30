@@ -150,6 +150,8 @@ Meta's "Flexible" format (several images chosen under Media) cannot be set throu
 
 Paused on John's call: `fall_in_love_stick_static` (do not add to new ad sets).
 
+**Never in lead form ad sets (John, 2026-12-30, permanent):** `W27_Localized_pb_ThreeNos_Static_v1` (the "No tryouts. No experience. No partner needed." design). Do not build, launch or turn it on in any lead form ad set (campaign `Winter27_LeadForm_Founding+EarlyBird` or any future lead form build). Lead form builds use the other 5 localized designs. All 23 existing ThreeNos lead form ads were paused 2026-12-30.
+
 **Seasonal creatives (John, 2026-11-12):** fall-themed designs run only in fall / late fall (Fall26) campaigns, never in Winter or Early Winter campaigns: `SP_Fall2026_Jackpot_static` (fall only, explicitly), `SP_July2026_Loading`, `SP_Sept2026_FallBucketList`, `SP_Sept2026_LastCall_Pickleball`. Houston's "Last Call for Sand Volleyball" is OK for Houston volleyball (late fall). Evergreen (any season): CatMeme, StayForFriends, The76, Toggle, DigitalCamera, DiffSkillLevels (keep as is; no designer, no other sizes). Re-rank before a new season: `GET /act_1346441932978787/insights?level=ad&date_preset=last_30d&fields=ad_name,spend,actions`, sum by ad name, rank by purchases (`offsite_conversion.fb_pixel_purchase`) and cost per purchase, skip off-season themes (summer, Halloween).
 
 ## Getting creative assets into Meta
